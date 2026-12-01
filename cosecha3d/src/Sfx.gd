@@ -1,0 +1,146 @@
+extends Node
+## Sonido generado en codigo. Autoload. Ni un .wav en el proyecto.
+##
+## Cuatro voces y un bucle. El bucle de succion es lo que hace que la
+## recoleccion se sienta continua en vez de una ratafila de clics; estaba en
+## la lista de ideas sin empezar de la version HTML.
+
+const RATE := 22050
+
+var _loop_player: AudioStreamPlayer
+var _pop: AudioStreamWAV
+var _coin: AudioStreamWAV
+var _thud: AudioStreamWAV
+var _fanfare: AudioStreamWAV
+var _pool: Array[AudioStreamPlayer] = []
+var _next := 0
+var _loop_want := 0.0
+var _loop_level := 0.0
+
+
+func _ready() -> void:
+	_pop = _make(0.085, _voice_pop)
+	_coin = _make(0.230, _voice_coin)
+	_thud = _make(0.180, _voice_thud)
+	_fanfare = _make(0.900, _voice_fanfare)
+
+	_loop_player = AudioStreamPlayer.new()
+	_loop_player.stream = _make(1.000, _voice_suction, true)
+	_loop_player.volume_db = -60.0
+	_loop_player.bus = "Master"
+	add_child(_loop_player)
+	_loop_player.play()
+
+	for i in 6:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_pool.append(p)
+
+
+func _make(secs: float, voice: Callable, looping := false) -> AudioStreamWAV:
+	var n := int(secs * RATE)
+	var buf := PackedByteArray()
+	buf.resize(n * 2)
+	for i in n:
+		var t := float(i) / RATE
+		var v: float = clampf(voice.call(t, secs), -1.0, 1.0)
+		var s := int(v * 32000.0)
+		buf.encode_s16(i * 2, s)
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = RATE
+	w.stereo = false
+	w.data = buf
+	if looping:
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_begin = 0
+		w.loop_end = n - 1
+	return w
+
+
+# --------------------------------------------------------------------- voces ---
+
+## Succion: ruido rosa aproximado mas dos rumores bajos batiendo. El bucle
+## cierra en si mismo porque las frecuencias son multiplos enteros de 1 Hz.
+func _voice_suction(t: float, _d: float) -> float:
+	# Frecuencias enteras y modulacion periodica en 1 s: el bucle cierra sin
+	# salto. Antes eran frecuencias no enteras y chasqueaba cada segundo.
+	var fm := sin(TAU * 7.0 * t) * 1.6
+	var noise := sin(TAU * 1766.0 * t + fm) * 0.5 \
+		+ sin(TAU * 3762.0 * t - fm) * 0.3 \
+		+ sin(TAU * 7517.0 * t + 2.0 * fm) * 0.2
+	var rumble := sin(TAU * 62.0 * t) * 0.35 + sin(TAU * 87.0 * t) * 0.22
+	var wobble := 0.80 + 0.20 * sin(TAU * 7.0 * t)
+	return (noise * 0.34 + rumble) * wobble * 0.55
+
+
+## Pop: barrido de tono hacia arriba con caida rapida. Es el "tap" de la
+## zanahoria saliendo de la tierra.
+func _voice_pop(t: float, d: float) -> float:
+	var e := exp(-t / (d * 0.22))
+	var f := 420.0 + 1500.0 * (t / d)
+	var body := sin(TAU * f * t)
+	var grit := sin(t * 9371.0) * 0.30
+	return (body + grit) * e * 0.55
+
+
+func _voice_coin(t: float, d: float) -> float:
+	var e := exp(-t / (d * 0.30))
+	var f := 880.0 if t < d * 0.28 else 1320.0
+	return (sin(TAU * f * t) * 0.7 + sin(TAU * f * 2.0 * t) * 0.3) * e * 0.5
+
+
+func _voice_thud(t: float, d: float) -> float:
+	var e := exp(-t / (d * 0.20))
+	var f := 150.0 * exp(-t * 6.0)
+	return (sin(TAU * f * t) + sin(t * 3100.0) * 0.18) * e * 0.75
+
+
+## Fanfarria de sector completo: arpegio mayor de cuatro notas.
+func _voice_fanfare(t: float, d: float) -> float:
+	var notes := [523.25, 659.25, 783.99, 1046.50]
+	var step := d / notes.size()
+	var i := mini(int(t / step), notes.size() - 1)
+	var lt := t - i * step
+	var e := exp(-lt / (step * 0.42)) * (1.0 - 0.25 * i)
+	var f: float = notes[i]
+	return (sin(TAU * f * lt) * 0.7 + sin(TAU * f * 2.0 * lt) * 0.22) * e * 0.48
+
+
+# ------------------------------------------------------------------- control ---
+
+func _process(dt: float) -> void:
+	_loop_level = move_toward(_loop_level, _loop_want, dt * 4.0)
+	_loop_player.volume_db = -60.0 if _loop_level < 0.02 else linear_to_db(_loop_level * 0.5)
+	_loop_player.pitch_scale = 0.82 + _loop_level * 0.45
+
+
+## El bucle no se para y se arranca: se abre y se cierra en volumen. Arrancar
+## un AudioStreamPlayer por pulsacion daba un chasquido en cada toque.
+func suction(level: float) -> void:
+	_loop_want = clampf(level, 0.0, 1.0)
+
+
+func _shoot(st: AudioStreamWAV, pitch := 1.0, vol_db := 0.0) -> void:
+	var p := _pool[_next]
+	_next = (_next + 1) % _pool.size()
+	p.stream = st
+	p.pitch_scale = pitch
+	p.volume_db = vol_db
+	p.play()
+
+
+func pop(n := 1) -> void:
+	_shoot(_pop, randf_range(0.88, 1.18), -8.0 - maxf(0.0, (n - 1) * 1.5))
+
+
+func coin() -> void:
+	_shoot(_coin, randf_range(0.97, 1.05), -6.0)
+
+
+func thud() -> void:
+	_shoot(_thud, randf_range(0.95, 1.08), -4.0)
+
+
+func fanfare() -> void:
+	_shoot(_fanfare, 1.0, -3.0)

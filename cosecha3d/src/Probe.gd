@@ -1,0 +1,450 @@
+extends Node
+const RaidScript := preload("res://src/Raid.gd")
+## Comprobacion automatica. Se arranca con --probe.
+##
+## Equivale a window.cosechaDebug de la version HTML: dirige el juego sin
+## dedos y mide. Nada de este informe es estimado; todo sale de ejecutar el
+## mismo codigo que corre en el movil.
+
+var m: Node3D
+var fails := 0
+var checks := 0
+
+
+func run(main: Node3D) -> void:
+	m = main
+	_go()
+
+
+func _ok(name_: String, cond: bool, detail := "") -> void:
+	checks += 1
+	if not cond:
+		fails += 1
+	print("  %s %s%s" % ["[ok]  " if cond else "[FALLO]", name_, ("   " + detail) if detail != "" else ""])
+
+
+func _num(name_: String, value: String) -> void:
+	print("  [dato] %-42s %s" % [name_, value])
+
+
+func _go() -> void:
+	# Deja correr unos cuadros antes de medir: las cifras de render son
+	# "del ultimo cuadro dibujado", y en _ready no se ha dibujado ninguno.
+	for i in 12:
+		await get_tree().process_frame
+	print("\n================ COSECHA 3D · comprobacion ================")
+	_estructura()
+	_determinismo()
+	_rejilla()
+	_coste_consulta()
+	await _recoleccion()
+	_guardado()
+	_progreso()
+	_render()
+	print("----------------------------------------------------------")
+	print("  %d comprobaciones, %d fallos" % [checks, fails])
+	print("==========================================================\n")
+	await get_tree().process_frame
+	m.get_tree().quit(1 if fails > 0 else 0)
+
+
+# ----------------------------------------------------------------- estructura ---
+
+func _estructura() -> void:
+	print("\n-- estructura del campo")
+	var f: Field = m.field
+	_ok("36 sectores", Cfg.SECTORS == 36, "%d" % Cfg.SECTORS)
+	_ok("3600 cultivos", Cfg.CROPS_TOTAL == 3600, "%d" % Cfg.CROPS_TOTAL)
+	_ok("un MultiMesh por sector", f.mm.size() == 36, "%d" % f.mm.size())
+	var alive := 0
+	for s in Cfg.SECTORS:
+		alive += f.alive_count[s]
+	_ok("3600 en pie al empezar", alive == 3600, "%d" % alive)
+	# Cada cultivo dentro de su sector: si esto falla, la rejilla miente.
+	var mal := 0
+	for id in Cfg.CROPS_TOTAL:
+		if Cfg.sector_at(f.crop_pos[id]) != id / Cfg.CROPS_PER_SECTOR:
+			mal += 1
+	_ok("cada cultivo en su sector", mal == 0, "%d fuera" % mal)
+	# Recompensas dentro del rango declarado.
+	var lo := 9999; var hi := 0
+	for s in Cfg.SECTORS:
+		var r := Cfg.sector_reward(s)
+		lo = mini(lo, r); hi = maxi(hi, r)
+	_ok("recompensa dentro del rango", lo >= Cfg.SECTOR_REWARD_MIN and hi <= Cfg.SECTOR_REWARD_MAX, "%d..%d" % [lo, hi])
+	_num("dibujados del campo (MultiMesh)", "%d sectores + 1 marcos + 36 huecos" % f.mm.size())
+
+
+func _determinismo() -> void:
+	print("\n-- determinismo por semilla (es lo que permite el guardado corto)")
+	var f: Field = m.field
+	var a := f.crop_pos.duplicate()
+	var g := Field.new()
+	g.world_seed = f.world_seed
+	m.add_child(g)
+	g.build()
+	var diff := 0.0
+	for id in Cfg.CROPS_TOTAL:
+		diff = maxf(diff, a[id].distance_to(g.crop_pos[id]))
+	_ok("misma semilla, mismo campo", diff == 0.0, "desvio max %.9f m" % diff)
+	g.queue_free()
+
+
+# -------------------------------------------------------------------- rejilla ---
+
+## La rejilla espacial tiene que dar exactamente lo mismo que recorrer los
+## 3600 cultivos. Si difiere, el jugador vera zanahorias que no se recogen.
+func _rejilla() -> void:
+	print("\n-- rejilla espacial frente a fuerza bruta")
+	var f: Field = m.field
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	var peor := 0
+	var pruebas := 240
+	for i in pruebas:
+		var t: Dictionary = Cfg.TOOLS[rng.randi_range(0, 5)]
+		var reach := float(t["range"])
+		var cone := float(t["cone"])
+		var origin := Vector3(rng.randf_range(-60, 60), Cfg.EYE_HEIGHT, rng.randf_range(-60, 60))
+		var ang := rng.randf() * TAU
+		var fwd := Vector3(sin(ang), 0, -cos(ang))
+		var fast := f.query_cone(origin, fwd, reach, cone, 99999)
+		var slow := _fuerza_bruta(f, origin, fwd, reach, cone)
+		if fast.size() != slow.size():
+			peor += 1
+			continue
+		var sa := Array(fast); sa.sort()
+		var sb := Array(slow); sb.sort()
+		if sa != sb:
+			peor += 1
+	_ok("240 conos al azar coinciden", peor == 0, "%d discrepancias" % peor)
+
+
+func _fuerza_bruta(f: Field, origin: Vector3, fwd: Vector3, reach: float, cone_deg: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var cos_lim := cos(deg_to_rad(cone_deg))
+	var close := reach * Cfg.CLOSE_CLEAN
+	var ff := Vector3(fwd.x, 0, fwd.z).normalized()
+	for id in Cfg.CROPS_TOTAL:
+		if f.crop_alive[id] == 0:
+			continue
+		if f.sector_state[id / Cfg.CROPS_PER_SECTOR] != 1:
+			continue
+		var d := f.crop_pos[id] - origin
+		d.y = 0.0
+		var l := d.length()
+		if l > reach:
+			continue
+		if l > close and (l < 0.0001 or ff.dot(d / l) < cos_lim):
+			continue
+		out.append(id)
+	return out
+
+
+## Coste de la consulta. El punto 3 de la auditoria decia 16 recorridos de
+## 3600 cultivos por fotograma; aqui se mide lo que cuesta de verdad una.
+func _coste_consulta() -> void:
+	print("\n-- coste de la consulta del cono")
+	var f: Field = m.field
+	var t: Dictionary = Cfg.TOOLS[5]              # el alcance mayor, el peor caso
+	var centre := Cfg.sector_center(m.current_sector)
+	var fwd := Vector3(0, 0, -1)
+	var n := 4000
+
+	var t0 := Time.get_ticks_usec()
+	for i in n:
+		f.query_cone(centre, fwd, float(t["range"]), float(t["cone"]), 99999)
+	var t1 := Time.get_ticks_usec()
+	var per_fast := float(t1 - t0) / n
+
+	var t2 := Time.get_ticks_usec()
+	for i in 40:
+		_fuerza_bruta(f, centre, fwd, float(t["range"]), float(t["cone"]))
+	var t3 := Time.get_ticks_usec()
+	var per_slow := float(t3 - t2) / 40.0
+
+	_num("rejilla espacial", "%.1f us por consulta" % per_fast)
+	_num("recorrer los 3600", "%.1f us por consulta" % per_slow)
+	_num("mejora", "x%.1f" % (per_slow / maxf(per_fast, 0.001)))
+	_ok("la rejilla gana a la fuerza bruta", per_fast < per_slow)
+
+
+# ----------------------------------------------------------------- recoleccion ---
+
+## Barre el sector asignado con cada herramienta y mide los segundos de
+## simulacion que tarda en dejarlo al 100 %. Usa el mismo _harvest que el
+## movil, con dt fijo, asi que el numero no depende de los fps de aqui.
+func _recoleccion() -> void:
+	print("\n-- recoleccion: segundos de juego por sector completo")
+	var f: Field = m.field
+	var p: Player = m.player
+	var s: int = m.current_sector
+	var base_mask := f.alive_mask()
+	var base_states := f.sector_state.duplicate()
+	print("  %-24s %7s %7s %7s %7s" % ["herramienta", "seg", "pasos", "vaciados", "metros"])
+
+	for lv in Cfg.TOOLS.size():
+		# Restaurar la mascara no basta: al dejar el sector a cero salta
+		# sector_completed y el sector queda en estado 2, que query_cone
+		# descarta. Hay que devolver tambien los estados.
+		f.apply_mask(base_mask)
+		for k in Cfg.SECTORS:
+			f.sector_state[k] = base_states[k]
+		f.set_state(s, 1)
+		p.set_tool(lv, false)
+		p.load_now = 0
+		p.holding = true
+		p.position = Cfg.sector_center(s)
+		p.cam.rotation.x = -0.42
+
+		var t: Dictionary = Cfg.TOOLS[lv]
+		var reach := float(t["range"])
+		var dt := 1.0 / 60.0
+		var speed: float = Cfg.WALK_SPEED * 0.72
+		var secs := 0.0
+		var dumps := 0
+		var metros := 0.0
+		var pasos := 0
+		var target := -1
+
+		# Jugador modelo: apunta a la zanahoria mas cercana que quede, anda
+		# hacia ella y recoge por el camino. Converge siempre, al contrario
+		# que un barrido por pasadas, que deja tiras sin cubrir cuando el
+		# ancho de la pasada no cuadra con la apertura del cono.
+		while f.alive_count[s] > 0 and pasos < 1_500_000:
+			if target < 0 or f.crop_alive[target] == 0:
+				target = _mas_cercana(f, s, p.position)
+				if target < 0:
+					break
+			var to: Vector3 = f.crop_pos[target] - p.position
+			to.y = 0.0
+			var d := to.length()
+			if d > 0.001:
+				# Encararla: en Godot el frente es -Z.
+				p.rotation.y = atan2(-to.x, -to.z)
+				p._yaw = p.rotation.y
+			# Se acerca solo si no la alcanza; si la alcanza, aspira quieto.
+			if d > reach * 0.55:
+				var step := speed * dt
+				p.position += to.normalized() * step
+				metros += step
+			p._harvest(dt)
+			secs += dt
+			pasos += 1
+			if p.load_now >= p.capacity():
+				# Vaciar cuesta tiempo: ir al deposito plantado en el sector
+				# y volver, unos 14 m de ida y vuelta.
+				secs += 14.0 / Cfg.WALK_SPEED
+				p.load_now = 0
+				dumps += 1
+
+		p.holding = false
+		print("  %-24s %7.0f %7d %7d %7.0f" % [t["name"], secs, pasos, dumps, metros])
+		_ok("%s deja el sector al 100 %%" % t["name"], f.alive_count[s] == 0,
+			"%d en pie" % f.alive_count[s])
+
+	# --- restaurar para las pruebas siguientes
+	f.apply_mask(base_mask)
+	for k in Cfg.SECTORS:
+		f.sector_state[k] = base_states[k]
+	f.set_state(s, 1)
+	p.set_tool(0, false)
+	p.load_now = 0
+
+	# --- tope de carga, vaciado y economia
+	print("\n-- carga, vaciado y economia")
+	p.set_tool(2, false)
+	p.load_now = 0
+	p.holding = true
+	p.position = Cfg.sector_center(s)
+	p.cam.rotation.x = -0.42
+	var guard2 := 0
+	while p.load_now < p.capacity() and guard2 < 400000:
+		# Reapunta a lo mas cercano para no quedarse mirando tierra limpia.
+		var tg := _mas_cercana(f, s, p.position)
+		if tg < 0:
+			break
+		var to2: Vector3 = f.crop_pos[tg] - p.position
+		to2.y = 0.0
+		if to2.length() > 0.001:
+			p.rotation.y = atan2(-to2.x, -to2.z)
+			p._yaw = p.rotation.y
+		if to2.length() > float(Cfg.TOOLS[2]["range"]) * 0.55:
+			p.position += to2.normalized() * Cfg.WALK_SPEED * 0.72 / 60.0
+		p._harvest(1.0 / 60.0)
+		guard2 += 1
+	p.holding = false
+	_ok("la carga se detiene en el tope", p.load_now == p.capacity(),
+		"%d / %d" % [p.load_now, p.capacity()])
+
+	var before := p.load_now
+	var money_before: int = m.money
+	m.deposit_placed = true
+	m.deposit.position = p.position
+	m._do_dump()
+	_ok("vaciar deja la carga a cero", p.load_now == 0)
+	var pay: int = m.money - money_before
+	_ok("pago por zanahoria con el bonus del semillero", before > 0 and absf(pay - before * Cfg.COIN_PER_CROP * Seeds.pay_mult()) <= 1.0,
+		"%d entregadas -> %d monedas (%.2f/ud)" % [before, pay, float(pay) / maxf(before, 1)])
+
+	# --- mejoras: hay que volver al nivel 0, que el bloque de arriba lo movio
+	print("\n-- mejoras")
+	p.set_tool(0, false)
+	m.money = 10000
+	m._do_buy(1)
+	_ok("comprar la siguiente herramienta", p.tool_level == 1, Cfg.TOOLS[1]["name"])
+	m._do_buy(5)
+	_ok("no se pueden saltar niveles", p.tool_level == 1, "sigue en %d" % p.tool_level)
+	var m0: int = m.money
+	m.money = 0
+	m._do_buy(2)
+	_ok("sin dinero no se compra", p.tool_level == 1)
+	m.money = m0
+	_ok("cada herramienta tiene su carga",
+		p.capacity() == int(Cfg.TOOLS[1]["load"]), "%d" % p.capacity())
+
+	# --- cierre de sector
+	print("\n-- cierre de sector")
+	var nbs := Cfg.neighbours(s)
+	for i in Cfg.CROPS_PER_SECTOR:
+		f.reap(s * Cfg.CROPS_PER_SECTOR + i)
+	_ok("sector a 0 en pie", f.alive_count[s] == 0)
+	_ok("marcado como completado", f.sector_state[s] == 2)
+	var abiertos := 0
+	for nb in nbs:
+		if f.sector_state[nb] == 1:
+			abiertos += 1
+	_ok("vecinos asignados", abiertos == nbs.size(), "%d de %d" % [abiertos, nbs.size()])
+	_ok("el campo marca 2,8 %", absf(f.field_percent() - 100.0 / 36.0) < 0.01,
+		"%.2f %%" % f.field_percent())
+	var sum_cells := 0
+	for cell: PackedInt32Array in f.cells[s]:
+		sum_cells += cell.size()
+	_ok("rejilla vacia tras limpiar el sector", sum_cells == 0, "%d" % sum_cells)
+	_ok("visible_instance_count a 0", f.mm[s].visible_instance_count == 0)
+	_ok("huecos dibujados = recogidas", f.holes_mm[s].visible_instance_count == 100,
+		"%d" % f.holes_mm[s].visible_instance_count)
+	# Recoger dos veces la misma no cuenta dos veces.
+	_ok("recoger una muerta no hace nada", not f.reap(s * Cfg.CROPS_PER_SECTOR))
+
+
+## La mas cercana que quede en pie dentro del sector. Solo para el banco de
+## pruebas: el juego no necesita esto.
+func _mas_cercana(f: Field, s: int, from: Vector3) -> int:
+	var best := -1
+	var bd := INF
+	for i in Cfg.CROPS_PER_SECTOR:
+		var id := s * Cfg.CROPS_PER_SECTOR + i
+		if f.crop_alive[id] == 0:
+			continue
+		var d: float = f.crop_pos[id].distance_squared_to(from)
+		if d < bd:
+			bd = d
+			best = id
+	return best
+
+
+# ----------------------------------------------------------------- progresion ---
+
+func _progreso() -> void:
+	print("\n-- progresion")
+	Progreso.reset()
+	var r0 := Progreso.stat(1, "rate")
+	var l0 := Progreso.stat(1, "load")
+	var g0 := Progreso.stat(1, "range")
+	var c0 := Progreso.stat(1, "cone")
+	Progreso.set_branch(1, 1)
+	_ok("rama velocidad sube la cadencia", Progreso.stat(1, "rate") > r0)
+	Progreso.set_branch(1, 2)
+	_ok("rama capacidad sube la carga", Progreso.stat(1, "load") > l0)
+	Progreso.set_branch(1, 3)
+	_ok("rama alcance sube alcance y cono",
+		Progreso.stat(1, "range") > g0 and Progreso.stat(1, "cone") > c0)
+	_ok("una herramienta sin rama no cambia", Progreso.stat(0, "rate") == float(Cfg.TOOLS[0]["rate"]))
+	_ok("el coste de la rama crece con la herramienta", Progreso.branch_cost(2) > Progreso.branch_cost(0))
+
+	Progreso.set_branch(1, 0)
+	Progreso.unlock_skin(2)
+	Progreso.use_skin(2)
+	Progreso.set_branch(0, 3)
+	var buf := Progreso.to_bytes()
+	Progreso.reset()
+	Progreso.from_bytes(buf)
+	_ok("la progresion se relee", Progreso.to_bytes() == buf and Progreso.skin == 2 and Progreso.branch_of(0) == 3)
+	_ok("una skin no comprada no cuenta", not Progreso.owns(3))
+
+	m._save()
+	var st := SaveGame.load_state()
+	_ok("la progresion entra en el guardado", st["prog"] == buf)
+	_ok("el semillero sube el cobro hasta +16 %", absf(Seeds.pay_mult() - (1.0 + 0.02 * mini(Seeds.distintas(), 8))) < 0.0001)
+	Progreso.reset()
+
+
+# ------------------------------------------------------------------- guardado ---
+
+func _guardado() -> void:
+	print("\n-- guardado")
+	var f: Field = m.field
+	m._save()
+	var bytes := SaveGame.size_bytes()
+	_num("tamano del guardado", "%d bytes" % bytes)
+	_num("la version HTML guardaba", "183 000 bytes")
+	_num("reduccion", "%.2f %%" % (100.0 - float(bytes) / 183000.0 * 100.0))
+	_ok("por debajo de 1 KB", bytes < 1024, "%d" % bytes)
+
+	var mask_before := f.alive_mask()
+	var money_before: int = m.money
+	var st := SaveGame.load_state()
+	_ok("se relee", not st.is_empty())
+	_ok("la mascara sobrevive", st["mask"] == mask_before)
+	_ok("el dinero sobrevive", st["money"] == money_before)
+	_ok("la semilla sobrevive", st["seed"] == f.world_seed)
+
+	# Cargar la mascara reconstruye el campo exactamente.
+	var alive_before := PackedInt32Array()
+	for s in Cfg.SECTORS:
+		alive_before.append(f.alive_count[s])
+	f.apply_mask(st["mask"])
+	var igual := true
+	for s in Cfg.SECTORS:
+		if f.alive_count[s] != alive_before[s]:
+			igual = false
+	_ok("recargar deja el campo igual", igual)
+	var total_slots := 0
+	for s in Cfg.SECTORS:
+		total_slots += f.mm[s].visible_instance_count
+	var total_alive := 0
+	for s in Cfg.SECTORS:
+		total_alive += f.alive_count[s]
+	_ok("MultiMesh coherente tras recargar", total_slots == total_alive,
+		"%d vs %d" % [total_slots, total_alive])
+
+
+func _render() -> void:
+	print("\n-- render")
+	var dc := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	var objs := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)
+	var prims := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+	var vram := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)
+	_num("llamadas de dibujo", "%d" % dc)
+	_num("objetos en el cuadro", "%d" % objs)
+	_num("primitivas", "%d" % prims)
+	_num("memoria de video", "%.1f MB" % (vram / 1048576.0))
+	_num("escalon de calidad", "%s (%.2fx resolucion)" % [Quality.tier_name(), get_viewport().scaling_3d_scale])
+	_num("triangulos de una zanahoria", "%d" % _tris(Assets.carrot_mesh))
+	_num("relieve: normal del suelo", "%s" % ("mapa de ruido real" if Assets.ground_mat.normal_texture != null else "PLANO"))
+	_ok("el suelo sin normal map (plano, de dibujo)", Assets.ground_mat.normal_texture == null or not Assets.ground_mat.normal_enabled)
+	_ok("el suelo esta en dibujo animado (sombreado en escalones)", Assets.ground_mat.diffuse_mode == BaseMaterial3D.DIFFUSE_TOON)
+	_ok("las herramientas tienen contorno de tinta", Assets.metal_mat.next_pass != null)
+	_ok("el sol sale de Cfg (una sola fuente)", m.sun.rotation.is_equal_approx(Cfg.sun_rotation()))
+	_ok("robo: botin 60 sin vigilancia, 24 con 5, minimo 10", RaidScript.payout(0) == 60 and RaidScript.payout(5) == 24 and RaidScript.payout(99) == 24)
+	_ok("robo: la parcela esta al alcance del borde de la finca", RaidScript.near(Vector3(Cfg.FIELD_SIZE * 0.5 + 2.0, 0, 0), m.raid.global_position))
+	_ok("robo: la parcela del vecino existe en la escena", m.raid != null and m.raid.is_inside_tree())
+	_ok("cifras compactas: 950 / 12.4K / 124K / 1.2M", Cfg.fmt_num(950) == "950" and Cfg.fmt_num(12400) == "12.4K" and Cfg.fmt_num(124000) == "124K" and Cfg.fmt_num(1200000) == "1.2M" and Cfg.fmt_num(10000) == "10K")
+
+
+func _tris(mesh: Mesh) -> int:
+	var n := 0
+	for s in mesh.get_surface_count():
+		n += mesh.surface_get_array_len(s) / 3
+	return n

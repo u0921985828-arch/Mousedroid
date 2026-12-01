@@ -1,0 +1,237 @@
+extends CharacterBody3D
+class_name Player
+## Jugador en primera persona. Movimiento, camara con bob, y el motor de la
+## herramienta: cono mantenido con cadencia y tope de carga.
+##
+## La entrada no se lee aqui del tactil: la capa de HUD rellena input_move,
+## input_look y holding. Asi el mismo jugador vale para raton, teclado y dedo
+## sin ramas por plataforma repartidas por el codigo.
+
+signal picked(n: int, world_pos: Vector3)
+signal load_changed(now: int, cap: int)
+
+var input_move := Vector2.ZERO           ## x derecha, y adelante; -1..1
+var input_look := Vector2.ZERO           ## se consume cada fotograma
+var menu_open := false                   ## con un menu abierto no se mueve ni se recoge
+var holding := false
+var running := false
+
+var field: Field
+var tool_level := 0
+var load_now := 0
+
+var cam: Camera3D
+var tool_view: ToolView
+
+var _yaw := 0.0
+var _pitch := -0.12
+var _acc := 0.0                          ## resto de cadencia entre fotogramas
+var _bob := 0.0
+var _cam_base := Vector3(0, Cfg.EYE_HEIGHT, 0)
+var _landed_kick := 0.0
+
+
+func _ready() -> void:
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.34
+	shape.height = 1.70
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	col.position = Vector3(0, 0.85, 0)
+	add_child(col)
+
+	cam = Camera3D.new()
+	cam.position = _cam_base
+	cam.fov = 74.0
+	cam.near = 0.05
+	cam.far = 260.0
+	add_child(cam)
+
+	tool_view = ToolView.new()
+	tool_view.name = "Herramienta"
+	cam.add_child(tool_view)
+
+
+func tool_data() -> Dictionary:
+	return Cfg.TOOLS[tool_level]
+
+
+func capacity() -> int:
+	return int(Progreso.stat(tool_level, "load"))
+
+
+func set_tool(lv: int, animate := true) -> void:
+	tool_level = clampi(lv, 0, Cfg.TOOLS.size() - 1)
+	tool_view.set_level(tool_level, animate)
+	load_changed.emit(load_now, capacity())
+
+
+func dump() -> int:
+	var n := load_now
+	load_now = 0
+	load_changed.emit(0, capacity())
+	return n
+
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		input_look += ev.relative * Cfg.LOOK_SENS_MOUSE
+
+
+func _physics_process(dt: float) -> void:
+	_look(dt)
+	_move(dt)
+
+
+var _prev_vel := Vector3.ZERO
+
+
+func _process(dt: float) -> void:
+	_harvest(dt)
+	# Inercia: la herramienta se queda atras con la aceleracion del cuerpo.
+	var acc := (velocity - _prev_vel) / maxf(dt, 0.001)
+	_prev_vel = velocity
+	tool_view.drag(acc)
+	var sp := Vector2(velocity.x, velocity.z).length() / Cfg.RUN_SPEED
+	tool_view.tick(dt, clampf(sp, 0, 1), holding and load_now < capacity(), is_on_floor())
+	_camera_bob(dt, sp)
+
+
+# ------------------------------------------------------------------- mirada ---
+
+func _look(dt: float) -> void:
+	# Teclado sumado a lo que haya puesto la capa tactil.
+	var look := input_look
+	input_look = Vector2.ZERO
+	# Stick derecho: velocidad constante, en radianes por segundo.
+	if not menu_open:
+		var rs := stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
+		if rs.length_squared() > 0.0:
+			_yaw -= rs.x * 2.6 * dt
+			_pitch -= rs.y * 1.8 * dt
+			_pitch = clampf(_pitch, -Cfg.PITCH_LIMIT, Cfg.PITCH_LIMIT)
+	if look.length_squared() > 0.0:
+		_yaw -= look.x * 0.0105
+		_pitch -= look.y * 0.0105
+		_pitch = clampf(_pitch, -Cfg.PITCH_LIMIT, Cfg.PITCH_LIMIT)
+		tool_view.on_look(look * 0.012)
+	rotation.y = _yaw
+	cam.rotation.x = _pitch
+
+
+# ---------------------------------------------------------------- movimiento ---
+
+## Stick de mando con zona muerta y reescalado, para que el borde llegue a 1.
+static func stick(ax: JoyAxis, ay: JoyAxis) -> Vector2:
+	var v := Vector2(Input.get_joy_axis(0, ax), Input.get_joy_axis(0, ay))
+	var l := v.length()
+	if l < PAD_DEAD:
+		return Vector2.ZERO
+	return v * ((minf(l, 1.0) - PAD_DEAD) / (1.0 - PAD_DEAD) / l)
+
+
+const PAD_DEAD := 0.18
+
+
+func _move(dt: float) -> void:
+	var wish := input_move
+	# Teclado encima del joystick.
+	var kb := Vector2(
+		Input.get_action_strength("derecha") - Input.get_action_strength("izquierda"),
+		Input.get_action_strength("adelante") - Input.get_action_strength("atras"))
+	if kb.length_squared() > 0.0:
+		wish = kb
+	else:
+		var s := stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
+		if s.length_squared() > 0.0:
+			wish = Vector2(s.x, -s.y)
+	# Con un menu abierto el stick navega y no mueve al jugador.
+	if menu_open:
+		wish = Vector2.ZERO
+	if wish.length() > 1.0:
+		wish = wish.normalized()
+
+	var speed: float = Cfg.RUN_SPEED if (running or Input.is_action_pressed("correr")) else Cfg.WALK_SPEED
+	# Aspirando se anda mas despacio: si no, el jugador corre por encima del
+	# cultivo sin que la herramienta llegue a cogerlo y parece que falla.
+	if holding:
+		speed *= 0.72
+	var basis_f := -transform.basis.z
+	var basis_r := transform.basis.x
+	var target := (basis_r * wish.x + basis_f * wish.y) * speed
+	target.y = 0.0
+
+	var horiz := Vector3(velocity.x, 0, velocity.z)
+	var rate: float = Cfg.ACCEL if wish.length_squared() > 0.001 else Cfg.FRICTION
+	horiz = horiz.move_toward(target, rate * dt * speed)
+	velocity.x = horiz.x
+	velocity.z = horiz.z
+
+	if not is_on_floor():
+		velocity.y -= 18.0 * dt
+	else:
+		if velocity.y < -2.0:
+			_landed_kick = minf(-velocity.y * 0.012, 0.09)
+		velocity.y = 0.0
+
+	move_and_slide()
+
+	# El campo tiene linde: fuera no hay nada que recoger.
+	# Dentro de la valla (que esta a 3 m del linde): el jugador no la atraviesa.
+	var lim := Cfg.FIELD_SIZE * 0.5 + 2.5
+	position.x = clampf(position.x, -lim, lim)
+	position.z = clampf(position.z, -lim, lim)
+
+
+func _camera_bob(dt: float, speed01: float) -> void:
+	if Settings.reduce_motion:
+		cam.position = _cam_base
+		cam.rotation.z = 0.0
+		_landed_kick = 0.0
+		return
+	if is_on_floor():
+		_bob += dt * speed01 * 9.4
+	_landed_kick = move_toward(_landed_kick, 0.0, dt * 0.35)
+	# Vertical al doble de frecuencia que el lateral: es como anda la gente.
+	var y := absf(sin(_bob)) * 0.028 * speed01 - _landed_kick
+	var x := cos(_bob) * 0.022 * speed01
+	cam.position = _cam_base + Vector3(x, y, 0)
+	cam.rotation.z = -cos(_bob) * 0.011 * speed01
+
+
+# -------------------------------------------------------------- recoleccion ---
+
+## Cadencia acumulada: el resto fraccionario se guarda entre fotogramas, asi
+## que 3,5 zanahorias por segundo son 3,5 de verdad y no 3 ni 4.
+func _harvest(dt: float) -> void:
+	var pressed := holding or (Input.is_action_pressed("recolectar") and not menu_open)
+	if not pressed or field == null:
+		_acc = 0.0
+		return
+	var cap := capacity()
+	if load_now >= cap:
+		_acc = 0.0
+		return
+
+	_acc += dt * Progreso.stat(tool_level, "rate")
+	var want := int(_acc)
+	if want <= 0:
+		return
+	_acc -= want
+	want = mini(want, cap - load_now)
+	if want <= 0:
+		return
+
+	var origin := cam.global_position
+	var fwd := -cam.global_transform.basis.z
+	var ids := field.query_cone(origin, fwd, Progreso.stat(tool_level, "range"), Progreso.stat(tool_level, "cone"), want)
+	var n := 0
+	for id in ids:
+		var p: Vector3 = field.crop_pos[id]
+		if field.reap(id):
+			tool_view.fling(p + Vector3(0, 0.12, 0))
+			n += 1
+	if n > 0:
+		load_now += n
+		load_changed.emit(load_now, cap)
+		picked.emit(n, origin)
