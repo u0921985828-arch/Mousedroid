@@ -1,0 +1,53 @@
+; Cosecha 3D - edicion Godot
+; Sin recursos externos: mallas, texturas y sonido se generan en codigo.
+
+config_version=5
+
+[application]
+
+config/name="Cosecha 3D"
+config/description="Recoleccion de zanahorias por sectores. Departamento de Superficie Agricola."
+config/version="31.0"
+run/main_scene="res://scenes/Main.tscn"
+config/features=PackedStringArray("4.4", "GL Compatibility")
+config/icon="res://icon.svg"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.07, 0.09, 0.08, 1)
+
+[autoload]
+
+Cfg="*res://src/Cfg.gd"
+Assets="*res://src/Assets.gd"
+Settings="*res://src/Settings.gd"
+Sfx="*res://src/Sfx.gd"
+Seeds="*res://src/Seeds.gd"
+Progreso="*res://src/Progreso.gd"
+Quality="*res://src/Quality.gd"
+SaveGame="*res://src/SaveGame.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/handheld/orientation=0
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/vsync/vsync_mode=1
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+
+[physics]
+
+common/physics_ticks_per_second=60
+3d/default_gravity=18.0
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=0
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=0
+driver/depth_prepass/enable=false

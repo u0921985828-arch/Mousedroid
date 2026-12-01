@@ -1,0 +1,433 @@
+extends Node3D
+class_name Field
+## El campo: 36 sectores, 3600 cultivos, una malla instanciada por sector y una
+## rejilla espacial uniforme encima.
+##
+## Esto es lo que arregla los puntos 2 y 3 de la auditoria de la version HTML:
+##
+##  * No hay recorridos de 3600 cultivos. La recoleccion consulta solo las
+##    celdas que el cono toca -> coste constante respecto al tamano del campo.
+##  * No se guardan posiciones ni rotaciones: son deterministas por semilla.
+##    El guardado es la semilla mas un bit por cultivo (450 bytes).
+##
+## El borrado es O(1): el cultivo muerto se cambia por el ultimo visible del
+## MultiMesh y baja visible_instance_count. Nunca se reconstruye el array.
+
+signal sector_progress(sector: int, harvested: int)
+signal sector_completed(sector: int)
+
+const BAR_W := 0.12
+const BAR_H := 0.03
+
+var world_seed: int = 20261201
+
+# --- datos por cultivo (indexados por id global 0..3599) ---------------------
+var crop_pos := PackedVector3Array()
+var crop_yaw := PackedFloat32Array()
+var crop_scl := PackedFloat32Array()
+var crop_alive := PackedByteArray()      ## 1 en pie, 0 recogido -> esto se guarda
+var crop_slot := PackedInt32Array()      ## ranura en el MultiMesh, -1 si recogido
+var crop_cell := PackedInt32Array()      ## celda local (0..63) dentro del sector
+var crop_at := PackedInt32Array()        ## posicion dentro del cubo de su celda
+
+# --- datos por sector -------------------------------------------------------
+var mm: Array[MultiMesh] = []
+var mmi: Array[MultiMeshInstance3D] = []
+var slot_crop: Array[PackedInt32Array] = []
+var alive_count := PackedInt32Array()
+var cells: Array = []                    ## [sector][celda] -> PackedInt32Array
+var holes_mm: Array[MultiMesh] = []
+var sector_state := PackedByteArray()    ## 0 cerrado, 1 asignado, 2 completado
+
+# --- marcos: un solo MultiMesh para los 36 sectores (144 barras, 1 dibujado) -
+var frames_mm: MultiMesh
+
+
+func build() -> void:
+	_alloc()
+	_generate()
+	_build_nodes()
+	_build_frames()
+
+
+func _alloc() -> void:
+	var n := Cfg.CROPS_TOTAL
+	crop_pos.resize(n)
+	crop_yaw.resize(n)
+	crop_scl.resize(n)
+	crop_alive.resize(n)
+	crop_slot.resize(n)
+	crop_cell.resize(n)
+	crop_at.resize(n)
+	alive_count.resize(Cfg.SECTORS)
+	sector_state.resize(Cfg.SECTORS)
+	cells.resize(Cfg.SECTORS)
+	for s in Cfg.SECTORS:
+		var bucket: Array[PackedInt32Array] = []
+		bucket.resize(Cfg.CELLS_PER_SECTOR)
+		for c in Cfg.CELLS_PER_SECTOR:
+			bucket[c] = PackedInt32Array()
+		cells[s] = bucket
+
+
+## Coloca los 3600 cultivos. Rejilla 10x10 por sector con sacudida: reparto
+## parejo (que el juego pide, porque el sector hay que poder limpiarlo) con
+## aspecto natural. Deterministico: la misma semilla da el mismo campo, y por
+## eso el guardado no necesita las posiciones.
+func _generate() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = world_seed
+	var side := 10
+	var step := Cfg.SECTOR_SIZE / side
+	for s in Cfg.SECTORS:
+		var centre := Cfg.sector_center(s)
+		var origin := centre - Vector3(Cfg.SECTOR_SIZE, 0, Cfg.SECTOR_SIZE) * 0.5
+		for i in Cfg.CROPS_PER_SECTOR:
+			var gx := i % side
+			var gz := i / side
+			var jx := rng.randf_range(0.18, 0.82)
+			var jz := rng.randf_range(0.18, 0.82)
+			var p := origin + Vector3((gx + jx) * step, 0.0, (gz + jz) * step)
+			var id := s * Cfg.CROPS_PER_SECTOR + i
+			crop_pos[id] = p
+			crop_yaw[id] = rng.randf() * TAU
+			crop_scl[id] = rng.randf_range(0.82, 1.22)
+			crop_alive[id] = 1
+			# Celda local en la rejilla espacial del sector.
+			var local := p - origin
+			var cx := clampi(int(local.x / Cfg.CELL), 0, Cfg.CELLS_PER_SIDE - 1)
+			var cz := clampi(int(local.z / Cfg.CELL), 0, Cfg.CELLS_PER_SIDE - 1)
+			crop_cell[id] = cz * Cfg.CELLS_PER_SIDE + cx
+		alive_count[s] = Cfg.CROPS_PER_SECTOR
+	_rebuild_cells()
+
+
+## Rellena los cubos de la rejilla con los cultivos que siguen en pie.
+func _rebuild_cells() -> void:
+	for s in Cfg.SECTORS:
+		var bucket: Array[PackedInt32Array] = cells[s]
+		for c in Cfg.CELLS_PER_SECTOR:
+			bucket[c] = PackedInt32Array()
+		for i in Cfg.CROPS_PER_SECTOR:
+			var id := s * Cfg.CROPS_PER_SECTOR + i
+			if crop_alive[id] == 0:
+				continue
+			var cell: int = crop_cell[id]
+			crop_at[id] = bucket[cell].size()
+			bucket[cell].append(id)
+
+
+func _xform(id: int) -> Transform3D:
+	var sc: float = crop_scl[id]
+	var b := Basis(Vector3.UP, crop_yaw[id]).scaled(Vector3(sc, sc, sc))
+	# Enterrada hasta el cuello: la raiz asoma, que es lo que hay que ver.
+	return Transform3D(b, crop_pos[id] - Vector3(0, 0.178 * sc, 0))
+
+
+func _build_nodes() -> void:
+	mm.clear(); mmi.clear(); slot_crop.clear(); holes_mm.clear()
+	for s in Cfg.SECTORS:
+		# --- cultivos del sector
+		var m := MultiMesh.new()
+		m.transform_format = MultiMesh.TRANSFORM_3D
+		m.mesh = Assets.carrot_mesh
+		m.instance_count = Cfg.CROPS_PER_SECTOR
+		var sc := PackedInt32Array()
+		sc.resize(Cfg.CROPS_PER_SECTOR)
+		for i in Cfg.CROPS_PER_SECTOR:
+			var id := s * Cfg.CROPS_PER_SECTOR + i
+			m.set_instance_transform(i, _xform(id))
+			crop_slot[id] = i
+			sc[i] = id
+		m.visible_instance_count = Cfg.CROPS_PER_SECTOR
+		var inst := MultiMeshInstance3D.new()
+		inst.multimesh = m
+		inst.name = "Sector%02d" % s
+		# El AABB a mano: sin esto Godot no sabe donde esta el MultiMesh y lo
+		# dibuja siempre. Con el, el descarte por sector es gratis.
+		inst.custom_aabb = AABB(
+			Cfg.sector_center(s) - Vector3(Cfg.SECTOR_SIZE * 0.5, 0.1, Cfg.SECTOR_SIZE * 0.5),
+			Vector3(Cfg.SECTOR_SIZE, 1.0, Cfg.SECTOR_SIZE))
+		add_child(inst)
+		mm.append(m)
+		mmi.append(inst)
+		slot_crop.append(sc)
+
+		# --- huecos que deja la recoleccion
+		var hm := MultiMesh.new()
+		hm.transform_format = MultiMesh.TRANSFORM_3D
+		hm.mesh = Assets.hole_mesh
+		hm.instance_count = Cfg.CROPS_PER_SECTOR
+		hm.visible_instance_count = 0
+		var hi := MultiMeshInstance3D.new()
+		hi.multimesh = hm
+		hi.name = "Huecos%02d" % s
+		hi.custom_aabb = inst.custom_aabb
+		add_child(hi)
+		holes_mm.append(hm)
+
+
+## Los 36 marcos en un unico MultiMesh con color por instancia: un dibujado
+## para todo el tablero en vez de 36.
+func _build_frames() -> void:
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# Mezcla normal, no aditiva: el bloom convertia la franja en un tubo de luz.
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	box.material = mat
+
+	frames_mm = MultiMesh.new()
+	frames_mm.transform_format = MultiMesh.TRANSFORM_3D
+	frames_mm.use_colors = true
+	frames_mm.mesh = box
+	frames_mm.instance_count = Cfg.SECTORS * 4
+	var half := Cfg.SECTOR_SIZE * 0.5 - BAR_W
+	for s in Cfg.SECTORS:
+		var c := Cfg.sector_center(s)
+		var dims := [
+			[Vector3(c.x, BAR_H * 0.5, c.z - half), Vector3(Cfg.SECTOR_SIZE - BAR_W * 2, BAR_H, BAR_W)],
+			[Vector3(c.x, BAR_H * 0.5, c.z + half), Vector3(Cfg.SECTOR_SIZE - BAR_W * 2, BAR_H, BAR_W)],
+			[Vector3(c.x - half, BAR_H * 0.5, c.z), Vector3(BAR_W, BAR_H, Cfg.SECTOR_SIZE - BAR_W * 2)],
+			[Vector3(c.x + half, BAR_H * 0.5, c.z), Vector3(BAR_W, BAR_H, Cfg.SECTOR_SIZE - BAR_W * 2)],
+		]
+		for k in 4:
+			var t := Transform3D(Basis().scaled(dims[k][1]), dims[k][0])
+			frames_mm.set_instance_transform(s * 4 + k, t)
+	var fi := MultiMeshInstance3D.new()
+	fi.multimesh = frames_mm
+	fi.name = "Marcos"
+	add_child(fi)
+	for s in Cfg.SECTORS:
+		_paint_frame(s)
+
+
+func _paint_frame(s: int) -> void:
+	var col: Color
+	match sector_state[s]:
+		1: col = Color(1.0, 0.70, 0.18, 0.55)
+		2: col = Color(0.36, 0.90, 0.42, 0.50)
+		_: col = Color(0.70, 0.26, 0.22, 0.14)
+	for k in 4:
+		frames_mm.set_instance_color(s * 4 + k, col)
+
+
+func set_state(s: int, st: int) -> void:
+	if sector_state[s] == st:
+		return
+	sector_state[s] = st
+	_paint_frame(s)
+
+
+# -------------------------------------------------------------- recoleccion ---
+
+## Celdas que el circulo (centro, radio) toca dentro de un sector. Devuelve
+## indices locales de celda. Esto es lo que mantiene el coste constante.
+func _cells_near(s: int, centre: Vector3, radius: float) -> PackedInt32Array:
+	var origin := Cfg.sector_center(s) - Vector3(Cfg.SECTOR_SIZE, 0, Cfg.SECTOR_SIZE) * 0.5
+	var lo := centre - origin - Vector3(radius, 0, radius)
+	var hi := centre - origin + Vector3(radius, 0, radius)
+	var x0 := clampi(int(floor(lo.x / Cfg.CELL)), 0, Cfg.CELLS_PER_SIDE - 1)
+	var x1 := clampi(int(floor(hi.x / Cfg.CELL)), 0, Cfg.CELLS_PER_SIDE - 1)
+	var z0 := clampi(int(floor(lo.z / Cfg.CELL)), 0, Cfg.CELLS_PER_SIDE - 1)
+	var z1 := clampi(int(floor(hi.z / Cfg.CELL)), 0, Cfg.CELLS_PER_SIDE - 1)
+	var out := PackedInt32Array()
+	for cz in range(z0, z1 + 1):
+		for cx in range(x0, x1 + 1):
+			out.append(cz * Cfg.CELLS_PER_SIDE + cx)
+	return out
+
+
+## Sectores que el circulo puede tocar: como mucho cuatro.
+func _sectors_near(centre: Vector3, radius: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for dz in [-radius, radius]:
+		for dx in [-radius, radius]:
+			var s := Cfg.sector_at(centre + Vector3(dx, 0, dz))
+			if s >= 0 and not out.has(s):
+				out.append(s)
+	var c := Cfg.sector_at(centre)
+	if c >= 0 and not out.has(c):
+		out.append(c)
+	return out
+
+
+## Busca cultivos dentro del cono. Devuelve ids ordenados de cerca a lejos y
+## como maximo `limit`. Solo sectores asignados: el Departamento es estricto.
+func query_cone(origin: Vector3, forward: Vector3, reach: float, cone_deg: float, limit: int) -> PackedInt32Array:
+	var found := PackedInt32Array()
+	var dists := PackedFloat32Array()
+	var cos_lim := cos(deg_to_rad(cone_deg))
+	var close := reach * Cfg.CLOSE_CLEAN
+	var fwd := Vector3(forward.x, 0, forward.z)
+	if fwd.length_squared() < 0.0001:
+		fwd = Vector3.FORWARD
+	fwd = fwd.normalized()
+	var reach2 := reach * reach
+
+	for s in _sectors_near(origin, reach):
+		if sector_state[s] != 1:
+			continue
+		var bucket: Array[PackedInt32Array] = cells[s]
+		for cell in _cells_near(s, origin, reach):
+			for id in bucket[cell]:
+				var d := crop_pos[id] - origin
+				d.y = 0.0
+				var l2 := d.length_squared()
+				if l2 > reach2:
+					continue
+				var l := sqrt(l2)
+				if l > close:
+					if l < 0.0001 or fwd.dot(d / l) < cos_lim:
+						continue
+				found.append(id)
+				dists.append(l)
+
+	if found.size() <= limit:
+		_sort_by(found, dists)
+		return found
+	# Ordena y recorta: lo mas cercano primero, que es lo que el jugador espera.
+	_sort_by(found, dists)
+	return found.slice(0, limit)
+
+
+## Insercion por distancia. Las listas son de unas pocas decenas como mucho,
+## asi que una insercion simple gana a construir objetos para ordenar.
+func _sort_by(ids: PackedInt32Array, ds: PackedFloat32Array) -> void:
+	for i in range(1, ids.size()):
+		var id := ids[i]
+		var d := ds[i]
+		var j := i - 1
+		while j >= 0 and ds[j] > d:
+			ids[j + 1] = ids[j]
+			ds[j + 1] = ds[j]
+			j -= 1
+		ids[j + 1] = id
+		ds[j + 1] = d
+
+
+## Arranca un cultivo. O(1): intercambio con la ultima ranura visible del
+## MultiMesh del sector y con el ultimo del cubo de su celda.
+## Es la unica puerta por la que desaparece un cultivo, igual que startRegrow
+## en la version HTML, asi que el contador cuadra siempre.
+func reap(id: int) -> bool:
+	if crop_alive[id] == 0:
+		return false
+	var s := id / Cfg.CROPS_PER_SECTOR
+	crop_alive[id] = 0
+
+	# --- MultiMesh
+	var slot: int = crop_slot[id]
+	var last := alive_count[s] - 1
+	var sc: PackedInt32Array = slot_crop[s]
+	var moved := sc[last]
+	if moved != id:
+		mm[s].set_instance_transform(slot, _xform(moved))
+		sc[slot] = moved
+		crop_slot[moved] = slot
+	sc[last] = id
+	slot_crop[s] = sc
+	crop_slot[id] = -1
+	alive_count[s] = last
+	mm[s].visible_instance_count = last
+
+	# --- cubo de la celda
+	var bucket: Array[PackedInt32Array] = cells[s]
+	var cell: int = crop_cell[id]
+	var arr := bucket[cell]
+	var at: int = crop_at[id]
+	var tail := arr.size() - 1
+	if at != tail:
+		var tail_id := arr[tail]
+		arr[at] = tail_id
+		crop_at[tail_id] = at
+	arr.remove_at(tail)
+	bucket[cell] = arr
+
+	# --- hueco en la tierra
+	var hm := holes_mm[s]
+	var hn := hm.visible_instance_count
+	if hn < hm.instance_count:
+		var b := Basis(Vector3.UP, crop_yaw[id]).scaled(Vector3.ONE * crop_scl[id])
+		hm.set_instance_transform(hn, Transform3D(b, crop_pos[id] + Vector3(0, 0.012, 0)))
+		hm.visible_instance_count = hn + 1
+
+	var harvested := Cfg.CROPS_PER_SECTOR - alive_count[s]
+	sector_progress.emit(s, harvested)
+	if alive_count[s] == 0:
+		sector_completed.emit(s)
+	return true
+
+
+func harvested_in(s: int) -> int:
+	return Cfg.CROPS_PER_SECTOR - alive_count[s]
+
+
+func field_percent() -> float:
+	var total := 0
+	for s in Cfg.SECTORS:
+		total += Cfg.CROPS_PER_SECTOR - alive_count[s]
+	return float(total) / Cfg.CROPS_TOTAL * 100.0
+
+
+# ----------------------------------------------------------------- guardado ---
+
+## 3600 bits = 450 bytes. Antes se guardaban posicion y rotacion de cada
+## cultivo: 183 KB para datos que la semilla ya determina.
+func alive_mask() -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(Cfg.CROPS_TOTAL / 8)
+	out.fill(0)
+	for id in Cfg.CROPS_TOTAL:
+		if crop_alive[id] == 1:
+			out[id >> 3] |= 1 << (id & 7)
+	return out
+
+
+func apply_mask(mask: PackedByteArray) -> void:
+	if mask.size() != Cfg.CROPS_TOTAL / 8:
+		push_warning("mascara de tamano inesperado: %d" % mask.size())
+		return
+	for id in Cfg.CROPS_TOTAL:
+		crop_alive[id] = 1 if (mask[id >> 3] & (1 << (id & 7))) != 0 else 0
+	_refill_from_alive()
+
+
+## Reconstruye MultiMeshes, huecos y rejilla desde el bitmask. Se llama una
+## vez al cargar, no por fotograma.
+func _refill_from_alive() -> void:
+	for s in Cfg.SECTORS:
+		var sc := PackedInt32Array()
+		sc.resize(Cfg.CROPS_PER_SECTOR)
+		var n := 0
+		var hm := holes_mm[s]
+		var hn := 0
+		for i in Cfg.CROPS_PER_SECTOR:
+			var id := s * Cfg.CROPS_PER_SECTOR + i
+			if crop_alive[id] == 1:
+				mm[s].set_instance_transform(n, _xform(id))
+				sc[n] = id
+				crop_slot[id] = n
+				n += 1
+			else:
+				crop_slot[id] = -1
+				var b := Basis(Vector3.UP, crop_yaw[id]).scaled(Vector3.ONE * crop_scl[id])
+				hm.set_instance_transform(hn, Transform3D(b, crop_pos[id] + Vector3(0, 0.012, 0)))
+				hn += 1
+		# Las ranuras muertas van al final, en cualquier orden.
+		var w := n
+		for i in Cfg.CROPS_PER_SECTOR:
+			var id := s * Cfg.CROPS_PER_SECTOR + i
+			if crop_alive[id] == 0:
+				sc[w] = id
+				w += 1
+		slot_crop[s] = sc
+		alive_count[s] = n
+		mm[s].visible_instance_count = n
+		hm.visible_instance_count = hn
+	_rebuild_cells()
+	for s in Cfg.SECTORS:
+		_paint_frame(s)
