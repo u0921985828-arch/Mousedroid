@@ -538,6 +538,25 @@ func _granja() -> void:
 	_ok("los cuatro modelos se construyen y trabajan", farm.maquinas.all(func(x: Variant) -> bool: return x != null))
 	farm.delivered.disconnect(on_del)
 
+	# Conducir: al volante, avanzar por el campo cosecha bajo el cabezal,
+	# sea del sector que sea, y bajar devuelve la maquina a su trabajo.
+	var vol: Node3D = farm.maquinas[1]
+	var centro := Cfg.sector_center(Cfg.GRID * Cfg.GRID / 2)
+	vol.position = centro + Vector3(-8.0, 0, 0)
+	vol._yaw = -PI * 0.5
+	vol.carga = 0
+	var antes_pct: float = m.field.field_percent()
+	vol.subir(m.player)
+	_ok("al volante: estado manual", vol.estado == "manual")
+	for k in 360:
+		vol.conducir(Vector2(0, 1))
+		vol.tick(dt)
+	_ok("al volante: avanzar cosecha", vol.carga > 0 and m.field.field_percent() > antes_pct, "%d en tolva" % vol.carga)
+	var x_fin: float = vol.position.x
+	_ok("al volante: la maquina avanza", x_fin > centro.x - 7.0, "x=%.1f" % x_fin)
+	vol.bajar()
+	_ok("bajar: la maquina vuelve a trabajar sola", vol.estado != "manual")
+
 	# Procesado: con el lavadero, el almacen baja y se cobra el extra.
 	farm.reset()
 	farm.add_plant(0, false)

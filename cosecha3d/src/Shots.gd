@@ -360,3 +360,23 @@ func _nuevas(c: Vector3) -> void:
 	m.hud.set_shop(true, 900, m.player.tool_level)
 	await _shot("51-taller")
 	m.hud.set_shop(false, 900, m.player.tool_level)
+	# Al volante: sube a la cosechadora y avanza por el campo.
+	m.farm.add_machine(2)
+	var mq: Node3D = m.farm.maquinas[2]
+	mq.position = c + Vector3(-9.0, 0, 6.0)
+	mq._yaw = -PI * 0.5
+	mq.rotation.y = mq._yaw
+	m.player.position = mq.position + Vector3(3.0, 0.05, 0)
+	m.player.menu_open = false
+	m._do_subir()
+	for k in 240:
+		mq.conducir(Vector2(0, 1))
+		mq.tick(1.0 / 60.0)
+	m.player.position = mq.asiento()
+	await _shot("52-conduciendo-1p")
+	Settings.tercera = true
+	m.player.set_tercera(true)
+	await _shot("53-conduciendo-3p")
+	m.player.menu_open = false
+	m._do_subir()
+	await _shot("54-bajado")

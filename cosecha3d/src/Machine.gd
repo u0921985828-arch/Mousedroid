@@ -36,6 +36,9 @@ var _polvo: CPUParticles3D
 var _cabezal := 2.0                ## distancia del centro a la franja que arranca
 var _radio_rueda := 0.5
 var _t := 0.0
+var conductor: Node3D              ## el jugador, si va al volante
+var _mando := Vector2.ZERO         ## x: derecha, y: adelante (-1..1)
+var _cosechando := false
 
 
 func spec() -> Dictionary:
@@ -74,6 +77,7 @@ func estado_texto() -> String:
 	match estado:
 		"patio": return "En el patio"
 		"ida": return "Va a %s" % Cfg.sector_name(sector) if sector >= 0 else "En camino"
+		"manual": return "Conduces · %d/%d" % [carga, tolva()]
 		"cosecha": return "Cosechando %s · %d/%d" % [Cfg.sector_name(sector), carga, tolva()]
 		"a_descargar": return "Al granero · %d/%d" % [carga, tolva()]
 		"descarga": return "Descargando %d" % carga
@@ -125,6 +129,8 @@ func tick(dt: float) -> void:
 			if _seguir(dt, false):
 				estado = "patio"
 				_wait = 1.0
+		"manual":
+			_manual(dt)
 	_animar(dt)
 
 
@@ -233,6 +239,97 @@ func _arrancar() -> void:
 		_llenar_tolva()
 
 
+# --------------------------------------------------------------- manual ---
+
+## Donde se sienta quien conduce, en el mundo.
+func asiento() -> Vector3:
+	return global_transform * Vector3(0.0, 0.9 + 0.2 * tier, 0.1)
+
+
+func subir(p: Node3D) -> void:
+	farm.release(self)
+	sector = -1
+	_ruta.clear()
+	conductor = p
+	estado = "manual"
+	trabajando = true
+	_mando = Vector2.ZERO
+	_wait = 0.6
+
+
+## Deja el volante: la maquina sigue sola (descarga lo que lleve o busca sector).
+func bajar() -> void:
+	conductor = null
+	_mando = Vector2.ZERO
+	_cosechando = false
+	_soltar_y_seguir()
+
+
+func conducir(wish: Vector2) -> void:
+	_mando = wish
+
+
+## Zonas que no se pisan en el patio: la nave del granero con su silo y las
+## parcelas de las plantas.
+func _bloqueado(p: Vector3) -> bool:
+	var d := deposit.global_position
+	if p.x > d.x - 5.6 and p.x < d.x + 9.6 and p.z > d.z - 13.0 and p.z < d.z + 1.2:
+		return true
+	for c: Vector3 in Cfg.PARCELAS:
+		if absf(p.x - c.x) < 6.4 and absf(p.z - c.z) < 5.4:
+			return true
+	return false
+
+
+func _manual(dt: float) -> void:
+	_polvo.emitting = false
+	var avance := clampf(_mando.y, -1.0, 1.0)
+	var vmax := float(spec()["vel"]) * 2.4
+	var paso := avance * (vmax if avance > 0.0 else vmax * 0.5) * dt
+	# Gira solo si se mueve; en marcha atras el volante se invierte.
+	if absf(avance) > 0.05:
+		_yaw -= _mando.x * 1.05 * dt * signf(avance)
+	rotation.y = _yaw
+	var fwd := Vector3(-sin(_yaw), 0, -cos(_yaw))
+	var antes := position
+	position += fwd * paso
+	position = Player.confine(position)
+	if _bloqueado(position):
+		position = antes
+		paso = 0.0
+	for r in _ruedas:
+		r.rotation.x -= paso / _radio_rueda
+	_polvo.emitting = absf(paso) > 0.0005 and position.z > _valla()
+	_cosechando = avance > 0.1 and carga < tolva()
+	if _cosechando:
+		_cosecha_libre(fwd)
+	# Junto al granero la tolva vuelca sola, a ratos.
+	if carga > 0 and position.distance_to(deposit.unload_point()) < 8.0 and absf(avance) < 0.4:
+		_wait -= dt
+		if _wait <= 0.0:
+			_wait = 1.6
+			_vuelca()
+	else:
+		_wait = 0.6
+
+
+## Lo que cae bajo el cabezal sale de la tierra, sea del sector que sea.
+func _cosecha_libre(fwd: Vector3) -> void:
+	var cab := position + fwd * _cabezal
+	var medio := 0.9 * filas() + 0.2
+	var ids := field.query_cone(cab, fwd, medio + 1.4, 180.0, tolva() - carga)
+	var lado := Vector3(fwd.z, 0, -fwd.x)
+	var n := 0
+	for id in ids:
+		var d := field.crop_pos[id] - cab
+		if absf(d.dot(lado)) <= medio and absf(d.dot(fwd)) <= 1.1:
+			if field.reap(id):
+				n += 1
+	if n > 0:
+		carga += n
+		_llenar_tolva()
+
+
 # --------------------------------------------------------------- rutas ---
 
 func _valla() -> float:
@@ -297,7 +394,7 @@ func _girar_hacia(meta: Vector3, dt: float) -> float:
 # ------------------------------------------------------------ aspecto ---
 
 func _animar(dt: float) -> void:
-	var activo := estado == "cosecha"
+	var activo := estado == "cosecha" or (estado == "manual" and _cosechando)
 	for r in _rodillos:
 		r.rotation.x += dt * (9.0 if activo else 1.5)
 	if _baliza != null:

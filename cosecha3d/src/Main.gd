@@ -166,6 +166,7 @@ func _ready() -> void:
 	hud.get_parent().add_child(ruleta)
 	hud.ruleta_pressed.connect(_abrir_ruleta)
 	hud.jump_pressed.connect(func() -> void: player.jump_request = true)
+	hud.subir_pressed.connect(_do_subir)
 	hud.vista_pressed.connect(_toggle_vista)
 	ruleta.premio.connect(_on_premio)
 	ruleta.cerrada.connect(func() -> void: hud.set_ruleta(ruleta.disponible()))
@@ -954,6 +955,7 @@ func _place_granero() -> void:
 
 
 func _new_game() -> void:
+	player.conduce = null
 	money = 0
 	Progreso.reset()
 	farm.reset()
@@ -970,6 +972,7 @@ func _new_game() -> void:
 
 
 func _load() -> void:
+	player.conduce = null
 	var st := SaveGame.load_state()
 	if st.is_empty():
 		_new_game()
@@ -1039,6 +1042,59 @@ func _toggle_seeds() -> void:
 func _do_plant() -> void:
 	# El granero es fijo; no se planta ni se mueve.
 	pass
+
+
+## Maquina propia mas cercana al jugador (a menos de 6 m), o null.
+var _vista_antes := false
+
+
+func _maquina_cerca() -> Node3D:
+	var mejor: Node3D = null
+	var dmin := 6.0
+	for mq in farm.maquinas:
+		if mq == null:
+			continue
+		var d := player.position.distance_to((mq as Node3D).global_position)
+		if d < dmin:
+			dmin = d
+			mejor = mq
+	return mejor
+
+
+func _actualiza_subir() -> void:
+	if player.conduce != null:
+		hud.set_subir("Bajar")
+	elif _maquina_cerca() != null and not hud.shop_visible():
+		hud.set_subir("Subir")
+	else:
+		hud.set_subir("")
+
+
+## Sube o baja de la maquina de al lado: al volante, el pulgar o WASD la
+## llevan y el cabezal cosecha al avanzar; el granero recibe lo que descargues.
+func _do_subir() -> void:
+	if player.menu_open:
+		return
+	if player.conduce != null:
+		var mq := player.conduce
+		player.conduce = null
+		player.tool_view.visible = true
+		player.set_tercera(_vista_antes)
+		player.position = mq.global_position + mq.global_transform.basis.x * 3.4
+		player.position.y = 0.05
+		mq.bajar()
+		hud.toast("Bajas de la máquina: sigue sola", 3.0)
+		return
+	var cerca := _maquina_cerca()
+	if cerca == null:
+		return
+	player.conduce = cerca
+	cerca.subir(player)
+	player.tool_view.visible = false
+	# Al volante solo se ve en tercera persona; al bajar vuelve la vista de antes.
+	_vista_antes = player.tercera
+	player.set_tercera(true)
+	hud.toast("Al volante: avanza para cosechar, vacía junto al granero · G o Bajar", 5.0)
 
 
 func _do_dump() -> void:
@@ -1370,7 +1426,7 @@ func _process(dt: float) -> void:
 	var fwd := -player.cam.global_transform.basis.z
 	cone_mi.global_position = Vector3(player.position.x, 0.02, player.position.z)
 	cone_mi.rotation.y = atan2(-fwd.x, -fwd.z)
-	cone_mi.visible = Settings.zona == 2 or (Settings.zona == 1 and player.harvesting())
+	cone_mi.visible = player.conduce == null and (Settings.zona == 2 or (Settings.zona == 1 and player.harvesting()))
 
 	var using := player.harvesting()
 	raid.tick(dt, player.position, using and not player.menu_open)
@@ -1387,6 +1443,8 @@ func _process(dt: float) -> void:
 	_pick_current_sector()
 
 	if Input.is_action_just_pressed("vaciar"): _do_dump()
+	if Input.is_action_just_pressed("subir"): _do_subir()
+	_actualiza_subir()
 	if Input.is_action_just_pressed("plantar_deposito"): _do_plant()
 	if Input.is_action_just_pressed("tienda"): _toggle_shop()
 	if Input.is_action_just_pressed("calidad"): Quality.cycle()
@@ -1524,6 +1582,9 @@ func _on_premio(i: int) -> void:
 
 ## Primera o tercera persona. Se guarda en Ajustes, no en la partida.
 func _toggle_vista() -> void:
+	if player.conduce != null:
+		hud.toast("Al volante solo hay vista en tercera persona", 1.6)
+		return
 	player.set_tercera(not player.tercera)
 	Settings.tercera = player.tercera
 	Settings.apply()

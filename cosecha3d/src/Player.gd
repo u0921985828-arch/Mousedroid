@@ -15,6 +15,7 @@ signal load_changed(now: int, cap: int)
 var input_move := Vector2.ZERO           ## x derecha, y adelante; -1..1
 var input_look := Vector2.ZERO           ## se consume cada fotograma
 var _zancada := 0.0                      ## metros andados desde el ultimo paso
+var conduce: Node3D = null              ## maquina que lleva, si va al volante
 var jump_request := false                ## salto pedido desde el tactil
 var menu_open := false                   ## con un menu abierto no se mueve ni se recoge
 var holding := false
@@ -171,6 +172,10 @@ func _look(dt: float) -> void:
 		_pitch -= look.y * 0.0105
 		_pitch = clampf(_pitch, -Cfg.PITCH_LIMIT, Cfg.PITCH_LIMIT)
 		tool_view.on_look(look * 0.012)
+	# Al volante la mirada no da la vuelta entera: como mucho de lado y un poco atras.
+	if conduce != null and is_instance_valid(conduce):
+		var base: float = conduce.get("_yaw")
+		_yaw = base + clampf(wrapf(_yaw - base, -PI, PI), -2.0, 2.0)
 	rotation.y = _yaw
 	cam.rotation.x = _pitch
 
@@ -207,6 +212,14 @@ func _move(dt: float) -> void:
 	if wish.length() > 1.0:
 		wish = wish.normalized()
 
+	if conduce != null:
+		if is_instance_valid(conduce):
+			conduce.conducir(wish)
+			velocity = Vector3.ZERO
+			position = conduce.asiento()
+			position.y = maxf(position.y, 0.0)
+			return
+		conduce = null
 	var speed: float = Cfg.RUN_SPEED if (running or Input.is_action_pressed("correr")) else Cfg.WALK_SPEED
 	# Aspirando se anda mas despacio: si no, el jugador corre por encima del
 	# cultivo sin que la herramienta llegue a cogerlo y parece que falla.
@@ -311,6 +324,9 @@ func _camera_bob(dt: float, speed01: float) -> void:
 ## Cadencia acumulada: el resto fraccionario se guarda entre fotogramas, asi
 ## que 3,5 zanahorias por segundo son 3,5 de verdad y no 3 ni 4.
 func _harvest(dt: float) -> void:
+	if conduce != null:
+		_acc = 0.0
+		return
 	var pressed := harvesting()
 	if not pressed or field == null:
 		_acc = 0.0

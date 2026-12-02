@@ -49,6 +49,7 @@ signal buy_machine(index: int)
 signal buy_planta(index: int)
 signal ruleta_pressed()
 signal jump_pressed()
+signal subir_pressed()
 signal vista_pressed()
 signal buy_ropa(kind: String, index: int)
 
@@ -123,6 +124,8 @@ var _money: Label
 var _btn_shop: Button
 var _btn_ruleta: Button
 var _btn_salto: Button
+var _btn_subir: Button
+var _subir_on := false
 var _ruleta_on := false
 var _combo_lbl: Label
 var _combo_n := 0
@@ -836,6 +839,12 @@ func _build_thumb() -> void:
 	_btn_salto.focus_mode = Control.FOCUS_NONE
 	_btn_salto.pressed.connect(func() -> void: jump_pressed.emit())
 	add_child(_btn_salto)
+	_btn_subir = _btn("Subir", "primary", "", 80.0)
+	_btn_subir.name = "BotonSubir"
+	_btn_subir.focus_mode = Control.FOCUS_NONE
+	_btn_subir.visible = false
+	_btn_subir.pressed.connect(func() -> void: subir_pressed.emit())
+	add_child(_btn_subir)
 
 	# Vaciar: solo existe cuando sirve (junto al granero y con carga).
 	_btn_dump = Button.new()
@@ -1218,6 +1227,7 @@ func _set_play_hud(on: bool) -> void:
 		move_run = false
 		_joy_zone.queue_redraw()
 	_btn_harvest.visible = on
+	_btn_subir.visible = on and _subir_on
 	_reticle.visible = on
 	# La cuenta y Taller quedaban asomando por la esquina de la hoja; la
 	# cabecera de la hoja ya lleva monedas y semillas. Los avisos, bajo el
@@ -1963,7 +1973,7 @@ func _set_switch(key: String, on: bool) -> void:
 const AYUDA_PC := [
 	["Mirar", "Ratón"], ["Moverse", "W A S D"], ["Correr", "Mayús"],
 	["Recoger", "Clic izq. · E · Espacio"], ["Vaciar en el granero", "Q"],
-	["Plantar granero", "F"], ["Taller", "Tab"], ["Pestañas", "1 2 3 4 5"], ["Vista 1.ª / 3.ª persona", "V"],
+	["Plantar granero", "F"], ["Subir / bajar de máquina", "G"], ["Taller", "Tab"], ["Pestañas", "1 2 3 4 5"], ["Vista 1.ª / 3.ª persona", "V"],
 	["Soltar ratón · menú", "Esc"],
 	["Mando", "Sticks · L3 correr · A/RT recoger · X vaciar · Y taller · LB/RB pestañas"],
 ]
@@ -1973,6 +1983,7 @@ const AYUDA_DEDO := [
 	["Mirar", "Arrastra en la mitad derecha"],
 	["Recoger", "Mantén el disco naranja; puedes andar a la vez"],
 	["Vaciar", "Aparece junto al granero"],
+	["Máquinas", "Junto a una máquina: botón Subir. Pulgar = volante, avanza y cosecha"],
 	["Menús", "Taller: botón arriba a la derecha · Ajustes: engranaje de la hoja"],
 	["Vista", "Botón del ojo: primera o tercera persona"],
 ]
@@ -2294,6 +2305,7 @@ func apply_handed() -> void:
 	var ins := ANILLO + 4.0
 	_anclar(_btn_harvest, ins, ins, DISCO, DISCO, L)
 	_anclar(_btn_salto, ins + 18.0, ins + DISCO + 14.0, 80.0, 80.0, L)
+	_anclar(_btn_subir, ins + 18.0, ins + DISCO + 14.0 + 92.0, 80.0, 80.0, L)
 	# Arriba tambien en espejo: la cuenta y Taller van del lado del disco (el
 	# pulgar que no conduce); el trabajo y los avisos, al otro.
 	var bh := _bh()
@@ -2390,6 +2402,16 @@ func consume_look() -> Vector2:
 
 func flash_reticle() -> void:
 	_ret_hot = 1.0
+
+
+## Texto del boton de maquinas («Subir», «Bajar»); vacio lo esconde.
+func set_subir(texto: String) -> void:
+	_subir_on = texto != ""
+	if _subir_on:
+		_btn_subir.text = texto
+	_btn_subir.visible = _subir_on and not _panel.visible
+	# Al volante no se recoge a mano: el disco sobra.
+	_btn_harvest.visible = texto != "Bajar" and not _panel.visible
 
 
 func set_can_dump(on: bool, _has_deposit: bool, load_n: int) -> void:

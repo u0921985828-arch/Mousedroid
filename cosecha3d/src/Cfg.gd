@@ -240,6 +240,7 @@ func _setup_input() -> void:
 		"pausa": [KEY_ESCAPE],
 		"vista": [KEY_V],
 		"saltar": [KEY_X],
+		"subir": [KEY_G],
 	}
 	for action: String in m:
 		if not InputMap.has_action(action):
@@ -256,6 +257,7 @@ func _setup_input() -> void:
 		"recolectar": [JOY_BUTTON_A, JOY_BUTTON_RIGHT_SHOULDER],
 		"vaciar": [JOY_BUTTON_X],
 		"saltar": [JOY_BUTTON_LEFT_SHOULDER],
+		"subir": [JOY_BUTTON_DPAD_UP],
 		"tienda": [JOY_BUTTON_Y],
 		"pausa": [JOY_BUTTON_START, JOY_BUTTON_B],
 		"correr": [JOY_BUTTON_LEFT_STICK],
