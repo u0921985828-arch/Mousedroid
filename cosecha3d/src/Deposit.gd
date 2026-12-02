@@ -395,7 +395,7 @@ func receive(n: int) -> void:
 	_bump = 1.0
 	_wobble = 1.0
 	if _bascula:
-		_bascula.text = "%.1f kg" % (n * Cfg.KG_ZANAHORIA)
+		_bascula.text = "%.1f kg" % (n * Cfg.kg())
 
 
 ## Cuanto hay almacenado: lo dibujan el monton y los palots.

@@ -636,6 +636,23 @@ func _render() -> void:
 	_num("memoria de video", "%.1f MB" % (vram / 1048576.0))
 	_num("escalon de calidad", "%s (%.2fx resolucion)" % [Quality.tier_name(), get_viewport().scaling_3d_scale])
 	_num("triangulos de una zanahoria", "%d" % _tris(Assets.carrot_mesh))
+	# Cultivos como datos: cada uno rehace las mallas en sitio y cambia kg y pago.
+	var prev := Settings.cultivo
+	var ok_cult := true
+	var ids := PackedStringArray()
+	for i in Cfg.CULTIVOS.size():
+		Settings.cultivo = i
+		Assets.aplicar_cultivo(i)
+		var t1 := _tris(Assets.carrot_mesh)
+		var t2 := _tris(Assets.carrot_loose_mesh)
+		ids.append("%s %d/%d" % [Cfg.CULTIVOS[i]["id"], t1, t2])
+		if t1 <= 0 or t2 <= 0 or Cfg.kg() <= 0.0 or Cfg.plural() == "" or float(Cfg.cultivo()["pago"]) <= 0.0:
+			ok_cult = false
+	_ok("cultivos: cada uno da mallas, peso, plural y pago", ok_cult, ", ".join(ids))
+	_ok("cultivos: el tomate pesa menos que el pepino", float(Cfg.CULTIVOS[2]["kg"]) < float(Cfg.CULTIVOS[3]["kg"]))
+	Settings.cultivo = prev
+	Assets.aplicar_cultivo(prev)
+	_ok("cultivos: se vuelve a la zanahoria", Cfg.cultivo()["id"] == "zanahoria" and _tris(Assets.carrot_mesh) > 0)
 	_num("relieve: normal del suelo", "%s" % ("mapa de ruido real" if Assets.ground_mat.normal_texture != null else "PLANO"))
 	_ok("el suelo tiene relieve fino (normal map)", Assets.ground_mat.normal_enabled and Assets.ground_mat.normal_texture != null)
 	_ok("acabado limpio: sin sombreado en escalones", Assets.ground_mat.diffuse_mode != BaseMaterial3D.DIFFUSE_TOON and Assets.metal_mat.diffuse_mode != BaseMaterial3D.DIFFUSE_TOON)

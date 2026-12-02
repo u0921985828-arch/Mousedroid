@@ -1111,7 +1111,7 @@ func _do_dump() -> void:
 func _llega_carga(n: int) -> void:
 	var pay := _deliver(n, true)
 	Sfx.dump(n)
-	hud.toast("%d zanahorias · %.1f kg · +%d monedas · semillero x%.2f" % [n, n * Cfg.KG_ZANAHORIA, pay, Seeds.pay_mult()], 2.0)
+	hud.toast("%d %s · %.1f kg · +%d monedas · semillero x%.2f" % [n, Cfg.plural(), n * Cfg.kg(), pay, Seeds.pay_mult()], 2.0)
 	_refresh_all()
 
 
@@ -1119,7 +1119,7 @@ func _llega_carga(n: int) -> void:
 ## de entrega y el genero entra en el almacen para las plantas de procesado.
 func _deliver(n: int, del_jugador: bool) -> int:
 	delivered += n
-	var pay := int(round(n * Cfg.COIN_PER_CROP * Seeds.pay_mult() * (2.0 if _boost_t > 0.0 else 1.0)))
+	var pay := int(round(n * Cfg.COIN_PER_CROP * float(Cfg.cultivo()["pago"]) * Seeds.pay_mult() * (2.0 if _boost_t > 0.0 else 1.0)))
 	money += pay
 	var sobra: int = farm.add_stock(n)
 	deposit.receive(n)
@@ -1165,7 +1165,7 @@ func _do_planta(i: int) -> void:
 	money -= cost
 	farm.add_plant(i)
 	Sfx.coin()
-	hud.toast("%s construida · +%.1f por zanahoria procesada" % [Cfg.PLANTAS[i]["name"], Cfg.PLANTAS[i]["extra"]], 3.0)
+	hud.toast("%s construida · +%.1f por pieza procesada" % [Cfg.PLANTAS[i]["name"], Cfg.PLANTAS[i]["extra"]], 3.0)
 	_refresh_all()
 	_refresh_farm()
 	_save()

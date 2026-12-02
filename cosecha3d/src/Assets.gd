@@ -12,6 +12,7 @@ extends Node
 const Build := preload("res://src/Build.gd")
 
 var carrot_mesh: ArrayMesh
+var _cultivo_aplicado := 0
 var carrot_loose_mesh: ArrayMesh   ## la misma raiz sin hojas en pie: para pilas
 var hole_mesh: Mesh
 var ridge_mesh: Mesh               ## lomo del surco, unitario (ver Build.lomo)
@@ -298,6 +299,31 @@ func _unshaded(c: Color, alpha: float) -> StandardMaterial3D:
 
 
 # ------------------------------------------------------------------ mallas ---
+
+## Cambia el cultivo en vivo: las dos mallas se rehacen EN SITIO, asi cada
+## MultiMesh (campo, pilas, palots, vuelos) que ya las tiene las ve cambiar sin
+## que nadie tenga que volver a asignarlas.
+func aplicar_cultivo(i: int) -> void:
+	if i == _cultivo_aplicado or carrot_mesh == null:
+		return
+	_cultivo_aplicado = i
+	var c: Dictionary = Cfg.CULTIVOS[clampi(i, 0, Cfg.CULTIVOS.size() - 1)]
+	_volcar(carrot_mesh, _forma_cultivo(c, true))
+	_volcar(carrot_loose_mesh, _forma_cultivo(c, false))
+
+
+func _forma_cultivo(c: Dictionary, en_pie: bool) -> ArrayMesh:
+	if String(c["forma"]) == "raiz":
+		return _build_carrot(en_pie)
+	return (preload("res://src/Cultivos.gd") as GDScript).construir(c, en_pie)
+
+
+func _volcar(dest: ArrayMesh, src: ArrayMesh) -> void:
+	dest.clear_surfaces()
+	for k in src.get_surface_count():
+		dest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, src.surface_get_arrays(k))
+		dest.surface_set_material(k, src.surface_get_material(k))
+
 
 ## Zanahoria. Raiz conica con gajos y anillos de crecimiento, y un penacho de
 ## hojas curvadas. Una sola malla con dos superficies, porque el MultiMesh

@@ -9,6 +9,7 @@ var text_scale := 1.0      ## 1.0, 1.25 o 1.5: escala de toda la interfaz, en vi
 var reduce_motion := false ## sin bob de camara ni balanceo de la herramienta
 var invert_y := false      ## mirada vertical invertida (raton, dedo y mando)
 var tercera := false       ## vista en tercera persona
+var cultivo := 0            ## indice en Cfg.CULTIVOS: el que se cultiva
 var musica := 2             ## 0 silencio, 1 baja, 2 normal, 3 alta
 var efectos := 2            ## igual para los efectos de sonido
 var zona := 1               ## triangulo de recogida: 0 nunca, 1 solo al recoger, 2 siempre
@@ -41,6 +42,9 @@ func load_s() -> void:
 		musica = clampi(f.get_8(), 0, 3)
 	if f.get_position() < f.get_length():
 		efectos = clampi(f.get_8(), 0, 3)
+	if f.get_position() < f.get_length():
+		cultivo = clampi(f.get_8(), 0, Cfg.CULTIVOS.size() - 1)
+	Assets.aplicar_cultivo(cultivo)
 	f.close()
 
 func save_s() -> void:
@@ -53,6 +57,7 @@ func save_s() -> void:
 	f.store_8(zona)
 	f.store_8(musica)
 	f.store_8(efectos)
+	f.store_8(cultivo)
 	f.close()
 
 func musica_vol() -> float:
@@ -64,5 +69,6 @@ func efectos_db() -> float:
 	return [-80.0, -9.0, 0.0, 4.0][efectos]
 
 func apply() -> void:
+	Assets.aplicar_cultivo(cultivo)
 	changed.emit()
 	save_s()

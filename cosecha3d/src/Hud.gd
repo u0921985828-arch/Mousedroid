@@ -198,6 +198,8 @@ var _seed_rows: Array[Dictionary] = []
 var _sens_lbl: Label
 var _zona_btn: Button
 var _mus_btn: Button
+var _cul_btn: Button
+var _ic_cultivo: TextureRect
 var _efe_btn: Button
 var _opt_btns := {}
 var _controls_help: VBoxContainer
@@ -633,7 +635,8 @@ func _build_top() -> void:
 	add_child(_bar_l)
 	var h := _hbox(10)
 	_bar_l.add_child(h)
-	h.add_child(_ic("carrot", 18, ORANGE))
+	_ic_cultivo = _ic(String(Cfg.cultivo()["icono"]), 18, ORANGE)
+	h.add_child(_ic_cultivo)
 	_sector_name = _lbl("—", 15, INK, "Black")
 	h.add_child(_sector_name)
 	_sector_meter = Control.new()
@@ -952,7 +955,7 @@ func _refresh_context() -> void:
 		_btn_dump.scale = Vector2(0.86, 0.86)
 		create_tween().tween_property(_btn_dump, "scale", Vector2.ONE, 0.22) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_dump_txt.text = "Vaciar %.1f kg" % (_load_now * Cfg.KG_ZANAHORIA)
+	_dump_txt.text = "Vaciar %.1f kg" % (_load_now * Cfg.kg())
 	if can:
 		_hint.text = ""
 	elif _load_now >= _load_cap:
@@ -1462,14 +1465,14 @@ func _build_farm(col: VBoxContainer) -> void:
 		hh.add_child(b)
 		_maq_rows.append({ "row": rr[0], "style": rr[1], "tile": t[1], "icon": t[2], "sub": txt[2], "btn": b, "datos": datos })
 
-	col.add_child(_section("Procesado · paga mas por cada zanahoria"))
+	col.add_child(_section("Procesado · paga mas por cada pieza"))
 	for i in Cfg.PLANTAS.size():
 		var d: Dictionary = Cfg.PLANTAS[i]
 		var rr := _row(col)
 		var hh: HBoxContainer = rr[2]
 		var t := _tile(d["icon"])
 		hh.add_child(t[0])
-		var datos := "Paga +%.1f por zanahoria · procesa %.0f/s" % [d["extra"], d["ritmo"]]
+		var datos := "Paga +%.1f por pieza · procesa %.0f/s" % [d["extra"], d["ritmo"]]
 		var txt := _text_block(d["name"], datos)
 		hh.add_child(txt[0])
 		var b := _action_btn()
@@ -1868,6 +1871,13 @@ func _build_options(col: VBoxContainer) -> void:
 		Settings.zona = (Settings.zona + 1) % 3
 		Settings.apply())
 	_opt_row(col, "Zona de recogida", [_zona_btn])
+	# Cultivo: cambia el aspecto, el peso y lo que paga cada pieza. Es un solo dato.
+	_cul_btn = _btn("", "secondary", "", 30); _tsize(_cul_btn, Vector2(150, 30), Vector2(170, 48))
+	_cul_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cul_btn.pressed.connect(func() -> void:
+		Settings.cultivo = (Settings.cultivo + 1) % Cfg.CULTIVOS.size()
+		Settings.apply())
+	_opt_row(col, "Cultivo", [_cul_btn])
 	_mus_btn = _btn("", "secondary", "", 30); _tsize(_mus_btn, Vector2(150, 30), Vector2(170, 48))
 	_mus_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_mus_btn.pressed.connect(func() -> void:
@@ -2016,6 +2026,8 @@ func _set_sens(v: float) -> void:
 func _refresh_options() -> void:
 	if _sens_lbl: _sens_lbl.text = "%.1f" % Settings.sens
 	if _zona_btn: _zona_btn.text = ["Nunca", "Al recoger", "Siempre"][Settings.zona]
+	if _cul_btn: _cul_btn.text = String(Cfg.cultivo()["nombre"])
+	if _ic_cultivo: _ic_cultivo.texture = Icons.get_icon(String(Cfg.cultivo()["icono"]), 18, ORANGE)
 	if _mus_btn: _mus_btn.text = ["Silencio", "Baja", "Normal", "Alta"][Settings.musica]
 	if _efe_btn: _efe_btn.text = ["Silencio", "Bajos", "Normales", "Altos"][Settings.efectos]
 	_set_switch("lefty", Settings.lefty)

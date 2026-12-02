@@ -29,7 +29,38 @@ const CELLS_PER_SECTOR := CELLS_PER_SIDE * CELLS_PER_SIDE
 # --- Economia ---------------------------------------------------------------
 const COIN_PER_CROP := 1.8            ## medido en v29
 const JUMP_SPEED := 6.0               ## m/s al saltar: ~1 m de altura con la gravedad del jugador
-const KG_ZANAHORIA := 0.11            ## peso medio de una zanahoria: lo que marca la bascula
+## --- Cultivos como datos ---------------------------------------------------
+## Un cultivo es una fila de esta tabla: como se ve (forma y colores), cuanto
+## pesa cada pieza, como se llama y cuanto paga respecto a la base. El resto
+## del juego no sabe cual es; lo pregunta con cultivo(), kg() y plural().
+## formas: "raiz" (zanahoria, Assets), "tuberculo", "fruto", "alargado".
+const CULTIVOS := [
+	{ "id": "zanahoria", "nombre": "Zanahoria", "plural": "zanahorias", "kg": 0.11, "pago": 1.00,
+		"forma": "raiz", "icono": "carrot",
+		"color": Color(0.886, 0.404, 0.102), "color_oscuro": Color(0.541, 0.235, 0.055), "hoja": Color(0.33, 0.60, 0.18) },
+	{ "id": "patata", "nombre": "Patata", "plural": "patatas", "kg": 0.20, "pago": 0.85,
+		"forma": "tuberculo", "icono": "patata",
+		"color": Color(0.84, 0.69, 0.45), "color_oscuro": Color(0.60, 0.44, 0.27), "hoja": Color(0.24, 0.48, 0.17) },
+	{ "id": "tomate", "nombre": "Tomate", "plural": "tomates", "kg": 0.15, "pago": 1.30,
+		"forma": "fruto", "icono": "tomate",
+		"color": Color(0.90, 0.20, 0.14), "color_oscuro": Color(0.62, 0.09, 0.07), "hoja": Color(0.27, 0.52, 0.19) },
+	{ "id": "pepino", "nombre": "Pepino", "plural": "pepinos", "kg": 0.35, "pago": 1.10,
+		"forma": "alargado", "icono": "pepino",
+		"color": Color(0.43, 0.62, 0.22), "color_oscuro": Color(0.15, 0.40, 0.14), "hoja": Color(0.22, 0.46, 0.16) },
+]
+
+
+static func cultivo() -> Dictionary:
+	return CULTIVOS[clampi(Settings.cultivo, 0, CULTIVOS.size() - 1)]
+
+
+## Peso medio de una pieza del cultivo en uso: lo que marca la bascula.
+static func kg() -> float:
+	return float(cultivo()["kg"])
+
+
+static func plural() -> String:
+	return String(cultivo()["plural"])
 const SECTOR_REWARD_MIN := 120           ## antes 40: el sector de borde no pagaba casi nada
 const SECTOR_REWARD_MAX := 320
 

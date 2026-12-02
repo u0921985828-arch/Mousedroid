@@ -360,6 +360,17 @@ func _nuevas(c: Vector3) -> void:
 	m.hud.set_shop(true, 900, m.player.tool_level)
 	await _shot("51-taller")
 	m.hud.set_shop(false, 900, m.player.tool_level)
+	# Cada cultivo, en primera persona sobre el campo y su carga en el granero.
+	for i in range(1, Cfg.CULTIVOS.size()):
+		Settings.cultivo = i
+		Settings.apply()
+		_aim(c + Vector3(0, 0, 3.0), PI, -0.40)
+		m.player.set_tool(2, false)
+		m._rebuild_cone()
+		_sim(0.8, true)
+		await _shot("55-cultivo-%s" % Cfg.CULTIVOS[i]["id"])
+	Settings.cultivo = 0
+	Settings.apply()
 	# Al volante: sube a la cosechadora y avanza por el campo.
 	m.farm.add_machine(2)
 	var mq: Node3D = m.farm.maquinas[2]
