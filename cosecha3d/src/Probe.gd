@@ -661,6 +661,7 @@ func _render() -> void:
 	var frac := float(tot) / 20000.0
 	_ok("malas: la tirada sale cerca de la probabilidad", absf(frac - Cfg.prob_mala()) < 0.012, "%.3f de %.3f" % [frac, Cfg.prob_mala()])
 	Cfg.sin_malas = true
+	_metas()
 	_ok("malas: sin azar no sale ninguna", Cfg.tirar_malas(1000) == 0)
 	var dinero0: int = m.money
 	m._deliver(100, true, 0)
@@ -791,3 +792,67 @@ func _controles() -> void:
 	await _frames()
 	_ok("el clic izquierdo ya no es una accion (solo con raton capturado)",
 		not InputMap.action_get_events("recolectar").any(func(e: InputEvent) -> bool: return e is InputEventMouseButton))
+
+
+## Metas: encargos, racha, prestigio, album, diario, semanal y ausencia.
+func _metas() -> void:
+	Metas.reset_total()
+	Metas.azar = false
+	_ok("metas: sin extras se cobra tal cual", absf(Metas.mult_pago() - 1.0) < 0.0001)
+	Metas.asegurar_encargos(0)
+	var tipos := {}
+	for e in Metas.encargos:
+		tipos[e["tipo"]] = true
+	_ok("metas: tres encargos de tipos distintos", Metas.encargos.size() == 3 and tipos.size() == 3)
+	var hechos := [0]
+	var cb := func(_t: String, _p: int) -> void: hechos[0] += 1
+	Metas.encargo_hecho.connect(cb)
+	var e0: Dictionary = Metas.encargos[0]
+	var tipo0: String = e0["tipo"]
+	Metas.sumar(tipo0, int(e0["meta"]) - 1, 0)
+	_ok("metas: un encargo a medias no se cumple", hechos[0] == 0)
+	Metas.sumar(tipo0, 5, 0)
+	_ok("metas: al cumplirse se avisa y se repone", hechos[0] == 1 and Metas.encargos.size() == 3 and int(Metas.encargos[0]["prog"]) == 0)
+	Metas.encargo_hecho.disconnect(cb)
+	_ok("metas: racha por tramos", Metas.tramo(9) == 0 and Metas.tramo(10) == 1 and Metas.tramo(100) == 4)
+	_ok("metas: la propina crece con el tramo", Metas.propina(100) > Metas.propina(25) and Metas.propina(25) > Metas.propina(10))
+	Metas.prestigio = 2
+	_ok("metas: prestigio multiplica la paga", absf(Metas.mult_pago() - 1.5) < 0.0001)
+	_ok("metas: umbral de prestigio crece", Metas.umbral_prestigio() == Metas.PRESTIGIO_BASE * 3 and not Metas.puede_prestigio(100))
+	Metas.prestigio = 0
+	Metas.lanzar("feria")
+	_ok("metas: la feria sube la paga", absf(Metas.mult_pago() - 1.5) < 0.0001)
+	Metas.lanzar("plaga")
+	_ok("metas: la plaga triplica las malas", absf(Metas.mala_factor() - 3.0) < 0.0001 and Metas.tirada_mala(4, 2.0) > 0)
+	Metas.tick(1000.0)
+	_ok("metas: el evento termina solo", Metas.evento == "" and absf(Cfg.mala_mult - 1.0) < 0.0001)
+	var antes := Metas.abono
+	Metas.tirada_mala(10, 1.0)
+	_ok("metas: el abono suma +1 % por 10 malas", Metas.abono == antes + 10 and absf(Metas.mult_pago() - 1.0) < 0.0001 + 0.01 * Metas.abono_pct())
+	Metas.reset_total()
+	var fnd := PackedInt32Array()
+	fnd.resize(Seeds.VARIEDADES.size())
+	_ok("metas: album vacio no paga", Metas.revisar_album(fnd, Seeds.VARIEDADES) == 0)
+	fnd[0] = 1
+	fnd[1] = 1
+	_ok("metas: rareza completa paga una vez", Metas.revisar_album(fnd, Seeds.VARIEDADES) == int(Metas.ALBUM_PREMIO[0]) and Metas.revisar_album(fnd, Seeds.VARIEDADES) == 0)
+	fnd.fill(1)
+	Metas.revisar_album(fnd, Seeds.VARIEDADES)
+	_ok("metas: album completo suma 10 %", absf(Metas.mult_pago() - 1.10) < 0.0001)
+	Metas.reset_total()
+	var d1: Dictionary = Metas.reclamar_diario(0, 1000)
+	var d2: Dictionary = Metas.reclamar_diario(0, 1000)
+	var d3: Dictionary = Metas.reclamar_diario(0, 1001)
+	_ok("metas: premio diario una vez al dia y racha", d1["racha"] == 1 and d2.is_empty() and d3["racha"] == 2 and d3["monedas"] > d1["monedas"])
+	var d4: Dictionary = Metas.reclamar_diario(0, 1010)
+	_ok("metas: faltar rebaja la racha sin borrarla", d4["racha"] >= 1 and d4["racha"] < 2 + 1)
+	Metas.preparar_semana(0, 77)
+	var otra := Metas.preparar_semana(0, 77)
+	var cumple := Metas.sumar_semana(Metas.sem_meta)
+	_ok("metas: reto semanal se cumple una vez", not otra and cumple and not Metas.sumar_semana(10))
+	_ok("metas: la semana siguiente trae reto nuevo", Metas.preparar_semana(0, 78) and Metas.sem_prog == 0 and not Metas.sem_cobrada)
+	Metas.ultimo = 1000.0
+	_ok("metas: ausencia con tope de dos horas", Metas.ausencia(1000.0 + 600.0) == 600.0 and Metas.ausencia(1000.0 + 99999.0) == Metas.MAX_AUSENCIA)
+	Metas.azar = false
+	_ok("metas: sin azar no hay doradas", Metas.tirar_doradas(100000) == 0)
+	Metas.reset_total()

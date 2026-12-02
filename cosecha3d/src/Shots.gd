@@ -323,6 +323,19 @@ func _vista(desde: Vector3, hacia: Vector3, nombre: String) -> void:
 ## Lo ultimo que se ha pedido: paisaje, animales, herramientas, transporte.
 func _nuevas(c: Vector3) -> void:
 	var half := Cfg.FIELD_SIZE * 0.5
+	# Panel de metas: encargos, siguiente compra, reto semanal y un evento.
+	Metas.reset_total()
+	Metas.asegurar_encargos(1)
+	Metas.preparar_semana(1)
+	Metas.sumar_semana(420)
+	Metas.encargos[0]["prog"] = int(Metas.encargos[0]["meta"]) / 2
+	Metas.lanzar("lluvia")
+	m.money = 480
+	m.delivered = 9000
+	m._refresh_metas()
+	await _shot("39-metas")
+	Metas.evento = ""
+	Metas.reset_total()
 	await _vista(Vector3(0, 5, 70), Vector3(0, 30, -350), "40-montanas-norte")
 	await _vista(Vector3(-30, 5, 30), Vector3(-320, 28, 40), "41-montanas-oeste")
 	await _vista(Vector3(30, 5, 0), Vector3(340, 4, 190), "42-valle")
@@ -372,10 +385,10 @@ func _nuevas(c: Vector3) -> void:
 	Settings.cultivo = 0
 	Settings.apply()
 	# Al volante en cada maquina con cabina: 1P y 3P.
-	for t in [1, 2, 3, 4]:
+	for t in [0, 1, 2, 3]:
 		m.farm.add_machine(t)
 		var mq: Node3D = m.farm.maquinas[t]
-		mq.position = c + Vector3(-9.0, 0, 6.0 + 11.0 * (t - 1))
+		mq.position = c + Vector3(-9.0, 0, 6.0 + 11.0 * t)
 		mq._yaw = -PI * 0.5
 		mq.rotation.y = mq._yaw
 		m.player.position = mq.position + Vector3(4.0, 0.05, 0)

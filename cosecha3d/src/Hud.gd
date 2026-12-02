@@ -51,6 +51,7 @@ signal ruleta_pressed()
 signal jump_pressed()
 signal subir_pressed()
 signal vista_pressed()
+signal prestigio_pressed()
 signal buy_ropa(kind: String, index: int)
 
 # --- paleta "equipo de campo" (sale de los materiales del juego) ---
@@ -131,6 +132,14 @@ var _combo_lbl: Label
 var _combo_n := 0
 var _combo_tw: Tween
 var _boost_chip: PanelContainer
+var _metas_panel: PanelContainer
+var _metas_body: VBoxContainer
+var _metas_toggle: Button
+var _met_sig: Array = []        ## [etiqueta, barra] de «siguiente»
+var _met_enc: Array = []        ## tres encargos: [etiqueta, barra]
+var _met_sem: Array = []
+var _met_ev: Label
+var _met_pre: Button
 var _boost_lbl: Label
 var _fps: Label
 var _left_col: VBoxContainer
@@ -753,6 +762,7 @@ func _build_top() -> void:
 	_boost_lbl = _lbl("", 13, Color(0.16, 0.40, 0.78), "Bold")
 	bh.add_child(_boost_lbl)
 	_left_col.add_child(_boost_chip)
+	_build_metas()
 	_feed = _vbox(6)
 	_left_col.add_child(_feed)
 
@@ -784,6 +794,96 @@ func _capsule(ci: CanvasItem, rc: Rect2, col: Color, r: float) -> void:
 	ci.draw_rect(Rect2(rc.position + Vector2(r, 0), Vector2(maxf(rc.size.x - 2 * r, 0), rc.size.y)), col)
 	ci.draw_circle(rc.position + Vector2(r, r), r, col)
 	ci.draw_circle(rc.position + Vector2(rc.size.x - r, r), r, col)
+
+
+## Metas: lo siguiente por comprar, tres encargos, el reto semanal y el evento
+## del campo. Se pliega con el boton; en pantallas cortas nace plegado.
+func _build_metas() -> void:
+	_metas_panel = PanelContainer.new()
+	_metas_panel.add_theme_stylebox_override("panel", _feed_style(ORANGE))
+	_metas_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_metas_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_metas_panel.custom_minimum_size = Vector2(250, 0)
+	var col := _vbox(4)
+	_metas_panel.add_child(col)
+	var cab := _hbox(6)
+	col.add_child(cab)
+	var t := _lbl("Metas", 13, INK, "Bold")
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cab.add_child(t)
+	_metas_toggle = _btn("–", "secondary", "", 24)
+	_metas_toggle.custom_minimum_size = Vector2(34, 24)
+	_metas_toggle.pressed.connect(func() -> void:
+		_metas_body.visible = not _metas_body.visible
+		_metas_toggle.text = "–" if _metas_body.visible else "+")
+	cab.add_child(_metas_toggle)
+	_metas_body = _vbox(4)
+	col.add_child(_metas_body)
+	_met_sig = _fila_meta(_metas_body, ORANGE)
+	for k in 3:
+		_met_enc.append(_fila_meta(_metas_body, AMBER))
+	_met_sem = _fila_meta(_metas_body, Color(0.30, 0.62, 0.95))
+	_met_ev = _lbl("", 12, INK_2, "Bold")
+	_met_ev.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_met_ev.visible = false
+	_metas_body.add_child(_met_ev)
+	_met_pre = _btn("Nueva cosecha", "primary", "", 30)
+	_met_pre.visible = false
+	_met_pre.pressed.connect(func() -> void: prestigio_pressed.emit())
+	_metas_body.add_child(_met_pre)
+	_left_col.add_child(_metas_panel)
+	var corto := get_viewport().get_visible_rect().size.y < 560.0
+	_metas_body.visible = not corto
+	_metas_toggle.text = "+" if corto else "–"
+
+
+func _fila_meta(padre: VBoxContainer, col: Color) -> Array:
+	var v := _vbox(1)
+	var l := _lbl("", 12, INK, "Medium")
+	l.clip_text = true
+	v.add_child(l)
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.min_value = 0.0
+	b.max_value = 1.0
+	b.custom_minimum_size = Vector2(0, 5)
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_theme_stylebox_override("background", _sb(INK_3, 3))
+	b.add_theme_stylebox_override("fill", _sb(col, 3))
+	v.add_child(b)
+	v.visible = false
+	padre.add_child(v)
+	return [l, b, v]
+
+
+func _pon_fila(f: Array, txt: String, frac: float) -> void:
+	var v: VBoxContainer = f[2]
+	v.visible = txt != ""
+	if txt == "":
+		return
+	(f[0] as Label).text = txt
+	(f[1] as ProgressBar).value = clampf(frac, 0.0, 1.0)
+
+
+## d: sig [txt, f], enc [[txt, f]...], sem [txt, f], ev txt, pre [txt, activo]
+func update_metas(d: Dictionary) -> void:
+	var sg: Array = d.get("sig", ["", 0.0])
+	_pon_fila(_met_sig, sg[0], sg[1])
+	var en: Array = d.get("enc", [])
+	for k in _met_enc.size():
+		if k < en.size():
+			_pon_fila(_met_enc[k], en[k][0], en[k][1])
+		else:
+			_pon_fila(_met_enc[k], "", 0.0)
+	var sm: Array = d.get("sem", ["", 0.0])
+	_pon_fila(_met_sem, sm[0], sm[1])
+	var ev := String(d.get("ev", ""))
+	_met_ev.visible = ev != ""
+	_met_ev.text = ev
+	var pr: Array = d.get("pre", ["", false])
+	_met_pre.visible = String(pr[0]) != ""
+	_met_pre.text = String(pr[0])
+	_met_pre.disabled = not bool(pr[1])
 
 
 func _feed_style(accent := ORANGE) -> StyleBoxFlat:
@@ -2099,7 +2199,7 @@ func set_seeds(on: bool) -> void:
 
 
 func update_seeds(total: int, distintas: int, found: PackedInt32Array) -> void:
-	_seed_sub.text = "%d de %d variedades · cobras ×%.2f en cada entrega" % [distintas, Seeds.VARIEDADES.size(), Seeds.pay_mult()]
+	_seed_sub.text = "%d de %d variedades · cobras ×%.2f en cada entrega\nAlbum: completa una rareza y cobras un premio; con las ocho, +10 %% para siempre" % [distintas, Seeds.VARIEDADES.size(), Seeds.pay_mult()]
 	_seeds_count.text = "%s · %d/%d" % [Cfg.fmt_num(total), distintas, Seeds.VARIEDADES.size()]
 	_shop_seeds.text = "%s · %d/%d" % [Cfg.fmt_num(total), distintas, Seeds.VARIEDADES.size()]
 	for i in _seed_rows.size():

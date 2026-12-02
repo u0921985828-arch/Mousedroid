@@ -22,6 +22,7 @@ Settings="*res://src/Settings.gd"
 Sfx="*res://src/Sfx.gd"
 Seeds="*res://src/Seeds.gd"
 Progreso="*res://src/Progreso.gd"
+Metas="*res://src/Metas.gd"
 Quality="*res://src/Quality.gd"
 SaveGame="*res://src/SaveGame.gd"
 

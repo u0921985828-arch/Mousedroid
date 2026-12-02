@@ -48,6 +48,8 @@ var ambiente: Node
 var _boost_t := 0.0             ## segundos de monedas dobles (premio de la ruleta)
 var _malas_carga := 0           ## piezas malas dentro de la carga del jugador
 var _mala_cd := 0.0
+var _metas_t := 0.0              ## refresco del panel de metas
+var _presti_t := 0.0             ## ventana para confirmar «Nueva cosecha»
 var _combo := 0                 ## zanahorias seguidas sin parar de recoger
 var _combo_t := 0.0             ## tiempo desde la ultima: pasado COMBO_VENTANA se corta
 const COMBO_VENTANA := 1.4
@@ -96,8 +98,11 @@ func _ready() -> void:
 	farm.delivered.connect(func(n: int) -> void: _deliver(n, false))
 	farm.paid.connect(func(c: int) -> void:
 		money += c
+		if not _probe:
+			Metas.sumar("ganar", c, player.tool_level)
 		hud.update_money(money))
 	farm.rechazadas.connect(func(n: int) -> void:
+		_abono(n)
 		if _mala_cd <= 0.0:
 			_mala_cd = 2.5
 			Sfx.mala()
@@ -188,10 +193,18 @@ func _ready() -> void:
 
 	# La comprobacion parte siempre de una partida nueva: si no, el campo lo
 	# dejo la ejecucion anterior y las cifras de cobertura no cuadran.
+	Metas.azar = not _probe and not _shots
+	Metas.encargo_hecho.connect(_on_encargo)
+	Metas.evento_cambio.connect(_on_evento)
+	Metas.album_premio.connect(_on_album)
+	Seeds.changed.connect(_revisar_album)
+	hud.prestigio_pressed.connect(_do_prestigio)
 	if SaveGame.exists() and not _probe:
 		_load()
 	else:
 		_new_game()
+	if not _probe and not _shots:
+		_metas_inicio()
 
 	_refresh_all()
 	if not _probe and not _shots and ruleta.disponible():
@@ -961,8 +974,10 @@ func _place_granero() -> void:
 	deposit_placed = true
 
 
-func _new_game() -> void:
+func _new_game(conservar := false) -> void:
 	player.conduce = null
+	if not conservar:
+		Metas.reset_total()
 	_malas_carga = 0
 	money = 0
 	Progreso.reset()
@@ -1029,6 +1044,8 @@ func _save() -> void:
 		"prog": Progreso.to_bytes(),
 		"farm": farm.to_bytes(),
 	})
+	if not _probe:
+		Metas.guardar()
 
 
 # -------------------------------------------------------------------- acciones ---
@@ -1139,8 +1156,15 @@ func _deliver(n: int, del_jugador: bool, malas := -1) -> int:
 			hud.toast("%d podridas tiradas al descargar" % malas, 1.6)
 	n -= malas
 	delivered += n
-	var pay := int(round(n * Cfg.COIN_PER_CROP * float(Cfg.cultivo()["pago"]) * Seeds.pay_mult() * (2.0 if _boost_t > 0.0 else 1.0)))
+	if malas > 0 and not del_jugador:
+		_abono(malas)
+	var pay := int(round(n * Cfg.COIN_PER_CROP * float(Cfg.cultivo()["pago"]) * Seeds.pay_mult() * Metas.mult_pago() * (2.0 if _boost_t > 0.0 else 1.0)))
 	money += pay
+	if not _probe:
+		Metas.sumar("entregar", n, player.tool_level)
+		Metas.sumar("ganar", pay, player.tool_level)
+		if Metas.sumar_semana(n):
+			_semana_cobrada()
 	var sobra: int = farm.add_stock(n)
 	deposit.receive(n)
 	if not del_jugador:
@@ -1286,6 +1310,7 @@ func _on_picked(n: int, _where: Vector3) -> void:
 	# al vaciar. Avisa con un chapoteo, sin llenar la pantalla de carteles.
 	var malas := Cfg.tirar_malas(n)
 	if malas > 0:
+		_abono(malas)
 		_malas_carga += malas
 		Sfx.mala()
 		if _mala_cd <= 0.0:
@@ -1297,11 +1322,13 @@ func _on_picked(n: int, _where: Vector3) -> void:
 	_combo_t = 0.0
 	var bono := 0
 	if _combo / COMBO_HITO > antes / COMBO_HITO:
-		bono = 5 + _combo / 5
+		bono = Metas.propina(_combo)
 		money += bono
 		hud.update_money(money)
 		Sfx.coin()
 	hud.update_combo(_combo, bono)
+	if not _probe:
+		_metas_cosecha(n, antes)
 
 
 ## Aspirador de huerta y Recolector LSD-9 aspiran; el resto se usa a mano.
@@ -1442,6 +1469,13 @@ func _process(dt: float) -> void:
 	if _boost_t > 0.0:
 		_boost_t = maxf(_boost_t - dt, 0.0)
 		hud.update_boost(_boost_t)
+	if not _probe:
+		Metas.tick(dt)
+		_presti_t = maxf(_presti_t - dt, 0.0)
+		_metas_t -= dt
+		if _metas_t <= 0.0:
+			_metas_t = 0.4
+			_refresh_metas()
 
 	deposit.tick(dt, player.position)
 	farm.tick(dt)
@@ -1607,6 +1641,180 @@ func _on_premio(i: int) -> void:
 			Progreso.tirada_extra = true
 			Sfx.coin()
 	_refresh_all()
+	_save()
+
+
+# ------------------------------------------------------------------ metas ---
+
+func _valor_pieza() -> float:
+	return Cfg.COIN_PER_CROP * float(Cfg.cultivo()["pago"]) * Seeds.pay_mult() * Metas.mult_pago()
+
+
+## Las malas tiradas suman abono; con plaga de moscas ademas se pagan.
+func _abono(n: int) -> void:
+	var b := Metas.tirada_mala(n, _valor_pieza())
+	if b > 0:
+		money += b
+		hud.update_money(money)
+
+
+## Lo que pasa al recoger: doradas, encargos y racha.
+func _metas_cosecha(n: int, combo_antes: int) -> void:
+	var d := Metas.tirar_doradas(n)
+	if d > 0:
+		var premio := int(round(d * 40.0 * _valor_pieza()))
+		money += premio
+		hud.update_money(money)
+		Sfx.coin()
+		Sfx.seeds()
+		hud.toast("¡%s DORADA! +%d monedas" % [String(Cfg.cultivo()["nombre"]).to_upper(), premio], 2.6)
+	var nivel := player.tool_level
+	Metas.sumar("cosechar", n, nivel)
+	Metas.maximo("racha", _combo, nivel)
+	var t0 := Metas.tramo(combo_antes)
+	var t1 := Metas.tramo(_combo)
+	if t1 > t0:
+		hud.toast("Racha en tramo %d · las propinas valen %d %% mas" % [t1, int(50 * t1)], 2.0)
+
+
+func _on_encargo(txt: String, premio: int) -> void:
+	if _probe:
+		return
+	money += premio
+	hud.update_money(money)
+	Sfx.coin()
+	hud.toast("Encargo cumplido: %s · +%d monedas" % [txt, premio], 3.0)
+
+
+func _on_evento(txt: String, activo: bool) -> void:
+	if _probe:
+		return
+	hud.toast(txt if activo else "Se acabo: %s" % txt.split(":")[0], 3.5)
+	if activo:
+		Sfx.seeds()
+
+
+func _on_album(txt: String, premio: int) -> void:
+	if _probe:
+		return
+	hud.toast("%s%s" % [txt, " · +%d monedas" % premio if premio > 0 else ""], 4.0)
+
+
+func _revisar_album() -> void:
+	if _probe or hud == null:
+		return
+	var premio := Metas.revisar_album(Seeds.found, Seeds.VARIEDADES)
+	if premio > 0:
+		money += premio
+		hud.update_money(money)
+		Sfx.coin()
+
+
+func _semana_cobrada() -> void:
+	var monedas := Metas.sem_meta * 3
+	money += monedas
+	# Una semilla rara del album: la primera que falte entre las raras.
+	var idx := -1
+	for i in Seeds.VARIEDADES.size():
+		if int(Seeds.VARIEDADES[i]["rarity"]) >= 2 and Seeds.found[i] == 0:
+			idx = i
+			break
+	if idx < 0:
+		idx = 4
+	Seeds.found[idx] += 1
+	Seeds.changed.emit()
+	hud.update_money(money)
+	Sfx.coin()
+	hud.toast("Reto semanal cumplido · +%d monedas y semilla %s" % [monedas, Seeds.nombre(idx)], 5.0)
+
+
+## Lo que pasa al abrir la partida: premio del dia, reto de la semana y lo
+## que cosecharon las maquinas mientras estabas fuera.
+func _metas_inicio() -> void:
+	var nivel := player.tool_level
+	Metas.asegurar_encargos(nivel)
+	Metas.preparar_semana(nivel)
+	_revisar_album()
+	var away := Metas.ausencia()
+	if away >= 120.0:
+		var coins := int(_ritmo_ausente() * away)
+		if coins > 0:
+			money += coins
+			hud.toast("Mientras no estabas (%d min) las maquinas ganaron +%d monedas" % [int(away / 60.0), coins], 6.0)
+	var dia: Dictionary = Metas.reclamar_diario(nivel)
+	if not dia.is_empty():
+		money += int(dia["monedas"])
+		hud.toast("Dia %d seguido · +%d monedas" % [dia["racha"], dia["monedas"]], 5.0)
+	hud.update_money(money)
+	_refresh_metas()
+
+
+## Monedas por segundo de las maquinas a medias de su trabajo: la mitad del
+## ritmo teorico, porque en la realidad hacen viajes y esperas.
+func _ritmo_ausente() -> float:
+	var piezas := 0.0
+	for i in farm.maquinas.size():
+		if farm.maquinas[i] != null:
+			var mq: Dictionary = Cfg.MAQUINAS[i]
+			piezas += float(mq["filas"]) * float(mq["vel"]) * 0.9
+	return piezas * 0.5 * _valor_pieza()
+
+
+func _refresh_metas() -> void:
+	var sig_txt := ""
+	var sig_f := 0.0
+	var mejor := INF
+	var nivel := player.tool_level
+	var cands: Array = []
+	if nivel + 1 < Cfg.TOOLS.size():
+		cands.append([String(Cfg.TOOLS[nivel + 1]["name"]), float(Cfg.TOOLS[nivel + 1]["cost"])])
+	for i in Cfg.MAQUINAS.size():
+		if farm.can_buy_machine(i):
+			cands.append([String(Cfg.MAQUINAS[i]["name"]), float(Cfg.MAQUINAS[i]["cost"])])
+	for i in Cfg.PLANTAS.size():
+		if farm.can_buy_plant(i):
+			cands.append([String(Cfg.PLANTAS[i]["name"]), float(Cfg.PLANTAS[i]["cost"])])
+	for c in cands:
+		if c[1] < mejor:
+			mejor = c[1]
+			var falta := maxf(c[1] - money, 0.0)
+			sig_txt = "Siguiente: %s · %s" % [c[0], "¡ya puedes!" if falta <= 0.0 else "faltan %s" % Cfg.fmt_num(int(falta))]
+			sig_f = clampf(money / c[1], 0.0, 1.0)
+	var enc: Array = []
+	for e in Metas.encargos:
+		enc.append(["%s · %d/%d" % [e["txt"], e["prog"], e["meta"]], float(e["prog"]) / maxf(float(e["meta"]), 1.0)])
+	var sem := ["", 0.0]
+	if Metas.sem_meta > 0:
+		sem = ["Reto semanal: entrega %s · %s" % [Cfg.fmt_num(Metas.sem_meta), "cumplido" if Metas.sem_cobrada else "%s/%s" % [Cfg.fmt_num(Metas.sem_prog), Cfg.fmt_num(Metas.sem_meta)]],
+			float(Metas.sem_prog) / float(Metas.sem_meta)]
+	var ev := ""
+	if Metas.evento != "":
+		ev = "%s · %d s" % [Metas.EVENTOS[Metas.evento]["corto"], int(Metas.evento_t)]
+	var pre := ["", false]
+	if Metas.puede_prestigio(delivered):
+		pre = ["Nueva cosecha  x%.2f" % (1.0 + Metas.PRESTIGIO_BONO * (Metas.prestigio + 1)), true]
+	elif delivered >= Metas.umbral_prestigio() / 2:
+		pre = ["Nueva cosecha: %s/%s" % [Cfg.fmt_num(delivered), Cfg.fmt_num(Metas.umbral_prestigio())], false]
+	hud.update_metas({ "sig": [sig_txt, sig_f], "enc": enc, "sem": sem, "ev": ev, "pre": pre })
+
+
+## Reinicia la granja a cambio de un multiplicador eterno. Pide pulsar dos
+## veces: un toque sin querer no puede borrar una partida.
+func _do_prestigio() -> void:
+	if not Metas.puede_prestigio(delivered):
+		return
+	if _presti_t <= 0.0:
+		_presti_t = 6.0
+		hud.toast("Pulsa otra vez para empezar la Nueva cosecha: reinicias la granja y cobras x%.2f para siempre" % (1.0 + Metas.PRESTIGIO_BONO * (Metas.prestigio + 1)), 6.0)
+		return
+	_presti_t = 0.0
+	Metas.hacer_prestigio()
+	_new_game(true)
+	Metas.asegurar_encargos(0)
+	Sfx.seeds()
+	hud.toast("Nueva cosecha %d · todo se paga x%.2f" % [Metas.prestigio, Metas.mult_pago()], 6.0)
+	_refresh_all()
+	_refresh_metas()
 	_save()
 
 

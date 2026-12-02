@@ -172,3 +172,10 @@ Estado de partida: cambios de transporte visible y báscula escritos (`Acarreo.g
 - Cultivos como datos: `Cfg.CULTIVOS` (zanahoria, patata, tomate, pepino), ajuste «Cultivo», modelos en `Cultivos.gd`.
 - Piezas malas: tirada por cultivo (`mala`) al recoger y al entregar una máquina; se descartan y no cobran ni suman stock. Aviso + sonido. `Cfg.sin_malas` deja la sonda determinista.
 - Sonda: 110 comprobaciones, 0 fallos.
+
+## Turno 2 dic (g) · metas y enganche
+- `Metas.gd` (autoload, guarda en `user://metas.dat`): tres encargos, eventos (lluvia/feria/plaga), racha por tramos (10/25/50/100), zanahoria dorada (1/260), abono por piezas malas (+1 % cada 10, tope 10 %), prestigio «Nueva cosecha» (+25 %/nivel, umbral 8000 entregadas×(1+nivel), doble pulsación), album (premio por rareza y +10 % al completar), diario con racha (faltar rebaja 2, no borra), reto semanal (semilla rara + monedas) y ausencia (máx. 2 h, medio ritmo teórico).
+- Panel «Metas» en la columna izquierda del HUD (plegable; nace plegado en pantallas de menos de 560 px).
+- Conducción: asiento por máquina (`Machine.ASIENTOS`, tiers 0–3), ojos y cámara exterior por tamaño, tecla de vista alterna cabina/exterior.
+- Plantas apartan malas (mitad de la tasa). Nombres de variedad por cultivo.
+- Sonda: 131 comprobaciones, 0 fallos. La dorada se cobra al recoger (aviso y bonus), no hay pieza dorada visible en el campo.

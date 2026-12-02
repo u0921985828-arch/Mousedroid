@@ -61,13 +61,15 @@ static func kg() -> float:
 
 ## Para la sonda: pagos y entregas exactos, sin azar.
 static var sin_malas := false
+## Lo pone Metas: la plaga de moscas multiplica la probabilidad de mala.
+static var mala_mult := 1.0
 
 
 ## Probabilidad de que una pieza salga mala (podrida, golpeada, pasada).
 static func prob_mala() -> float:
 	if sin_malas:
 		return 0.0
-	return float(cultivo()["mala"])
+	return float(cultivo()["mala"]) * mala_mult
 
 
 ## De n piezas, cuantas salen malas. Binomial por tirada: n llega a unos
