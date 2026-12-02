@@ -233,8 +233,11 @@ func _build_environment() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 70.0
 	sun.directional_shadow_blend_splits = true
-	sun.shadow_blur = 0.5           # sombras nitidas: son las que dibujan la escena
+	sun.shadow_blur = 1.0           # filo limpio sin perder nitidez (con el filtro suave de Quality)
 	sun.shadow_bias = 0.03
+	# Con el sol bajo, el caballon se sombreaba a si mismo en dientes de sierra
+	# a lo largo del surco. El sesgo normal aparta el muestreo de la superficie.
+	sun.shadow_normal_bias = 2.2
 	sun.light_specular = 0.8
 	# La sombra deja pasar algo de luz: los valles del surco no se van a negro.
 	sun.shadow_opacity = 0.82

@@ -105,9 +105,11 @@ func _build_materials() -> void:
 	ground_mat = StandardMaterial3D.new()
 	# Marron ocre (tono ~34 grados), no terracota: con el rojo tan por encima
 	# del verde, el ACES y la niebla azulada lo dejaban rosa salmon al fondo.
-	ground_mat.albedo_texture = _albedo_tex(0.009, 11, Color(0.40, 0.30, 0.18), Color(0.50, 0.385, 0.235))
+	# 1024 px por cada 8 m (128 px/m): a 512 la tierra a los pies se veia
+	# borrosa. La frecuencia va a la mitad para que el dibujo sea el mismo.
+	ground_mat.albedo_texture = _albedo_tex(0.0045, 11, Color(0.40, 0.30, 0.18), Color(0.50, 0.385, 0.235), 1024)
 	ground_mat.normal_enabled = true
-	ground_mat.normal_texture = _normal_tex(0.055, 23, 5.0)
+	ground_mat.normal_texture = _normal_tex(0.0275, 23, 5.0, 1024)
 	ground_mat.normal_scale = 0.7
 	ground_mat.roughness = 0.96
 	ground_mat.uv1_scale = Vector3(26, 26, 1)
@@ -256,6 +258,9 @@ func _build_obra() -> void:
 ## de tinta. Las piezas se separan por la luz y la sombra, no por una raya.
 ## Conserva el normal map si lo hay: el relieve fino es parte del estilo.
 func acabado(m: StandardMaterial3D) -> StandardMaterial3D:
+	# Filtrado anisotropo (nivel en project.godot): el suelo se mira siempre a
+	# ras, y sin esto los surcos lejanos se emborronaban en rayas.
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	m.diffuse_mode = BaseMaterial3D.DIFFUSE_BURLEY
 	m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	m.next_pass = null

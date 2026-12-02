@@ -33,7 +33,7 @@ func _ready() -> void:
 	_periods.fill(TARGET)
 	Engine.max_fps = 60
 	if OS.has_feature("mobile"):
-		tier = 2                       # en tactil arranca en Media
+		tier = 3                       # en tactil arranca en Alta; si no llega, baja solo
 
 
 func bind(env: Environment, sun: DirectionalLight3D) -> void:
@@ -81,21 +81,33 @@ func cycle() -> void:
 
 
 ## Lo que de verdad cuesta en movil: resolucion interna, sombras y niebla.
+## El MSAA en una GPU de movil (de mosaico) es barato: resuelve en la memoria
+## del chip. Por eso entra ya en Media y sube a 4x arriba: los filos de los
+## surcos y de las hojas de zanahoria eran sierras.
 func apply() -> void:
 	var vp := get_viewport()
 	if vp:
-		vp.scaling_3d_scale = [0.58, 0.70, 0.82, 0.92, 1.0][tier]
-		vp.msaa_3d = Viewport.MSAA_2X if tier >= 4 else Viewport.MSAA_DISABLED
+		vp.scaling_3d_scale = [0.60, 0.72, 0.86, 1.0, 1.0][tier]
+		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X,
+			Viewport.MSAA_4X, Viewport.MSAA_4X][tier]
+	# Mapa de sombras mas grande y con filtro suave arriba: el filo de la
+	# sombra deja de escalonarse sin perder nitidez (blur del sol 0.5).
+	RenderingServer.directional_shadow_atlas_set_size([1024, 1024, 2048, 4096, 4096][tier], true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+		[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_HARD,
+		RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
+		RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][tier])
 	if _sun:
 		_sun.shadow_enabled = tier >= 2
-		_sun.directional_shadow_max_distance = [0.0, 0.0, 34.0, 58.0, 86.0][tier]
-		_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if tier < 4 \
-			else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		_sun.directional_shadow_max_distance = [0.0, 0.0, 40.0, 70.0, 100.0][tier]
+		_sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_ORTHOGONAL,
+			DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
+			DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][tier]
 	if _env:
 		_env.fog_enabled = tier >= 1
 		_env.fog_density = [0.0, 0.0060, 0.0042, 0.0032, 0.0025][tier]
 		_env.ssao_enabled = false
-		_env.glow_enabled = tier >= 3
+		_env.glow_enabled = tier >= 2
 
 
 func tier_name() -> String:
