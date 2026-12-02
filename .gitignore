@@ -12,3 +12,4 @@ server/*.spec
 # Sistema
 .DS_Store
 Thumbs.db
+.modo-absoluto/

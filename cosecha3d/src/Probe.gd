@@ -317,6 +317,7 @@ func _recoleccion() -> void:
 	m.deposit_placed = true
 	m.deposit.position = p.position
 	m._do_dump()
+	m.acarreo.completar_todo()
 	m._place_granero()
 	_ok("vaciar deja la carga a cero", p.load_now == 0)
 	var pay: int = m.money - money_before
@@ -522,6 +523,7 @@ func _granja() -> void:
 	var secs := 0.0
 	while secs < 900.0 and entregas[0] == 0:
 		farm.tick(dt)
+		m.acarreo._process(dt)
 		secs += dt
 	var en_pie1 := 0
 	for s in Cfg.SECTORS:
