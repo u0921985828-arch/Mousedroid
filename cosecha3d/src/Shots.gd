@@ -378,6 +378,14 @@ func _nuevas(c: Vector3) -> void:
 	m.delivered = 9000
 	m._refresh_metas()
 	await _shot("39-metas")
+	await get_tree().create_timer(2.6).timeout
+	await _shot("39-lluvia")
+	Metas.lanzar("feria")
+	await get_tree().create_timer(3.2).timeout
+	await _shot("39-feria")
+	Metas.lanzar("plaga")
+	await get_tree().create_timer(2.6).timeout
+	await _shot("39-plaga")
 	Metas.evento = ""
 	Metas.reset_total()
 	const T := preload("res://src/Terreno.gd")

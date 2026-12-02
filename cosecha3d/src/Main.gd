@@ -17,6 +17,7 @@ var player: Player
 var deposit: Deposit
 var farm: Node3D
 const Terreno := preload("res://src/Terreno.gd")
+const ClimaScript := preload("res://src/Clima.gd")
 const FarmScript := preload("res://src/Farm.gd")
 var hud: Hud
 var sun: DirectionalLight3D
@@ -49,6 +50,7 @@ var ambiente: Node
 var _boost_t := 0.0             ## segundos de monedas dobles (premio de la ruleta)
 var _malas_carga := 0           ## piezas malas dentro de la carga del jugador
 var _mala_cd := 0.0
+var clima: Node3D
 var _metas_t := 0.0              ## refresco del panel de metas
 var _presti_t := 0.0             ## ventana para confirmar «Nueva cosecha»
 var _combo := 0                 ## zanahorias seguidas sin parar de recoger
@@ -196,6 +198,10 @@ func _ready() -> void:
 	# La comprobacion parte siempre de una partida nueva: si no, el campo lo
 	# dejo la ejecucion anterior y las cifras de cobertura no cuadran.
 	Metas.azar = not _probe and not _shots
+	clima = ClimaScript.new()
+	clima.name = "Clima"
+	add_child(clima)
+	clima.iniciar(player, sun, env)
 	Metas.encargo_hecho.connect(_on_encargo)
 	Metas.evento_cambio.connect(_on_evento)
 	Metas.album_premio.connect(_on_album)
@@ -1488,6 +1494,7 @@ func _process(dt: float) -> void:
 		hud.update_boost(_boost_t)
 	if not _probe:
 		Metas.tick(dt)
+		clima.poner(Metas.evento)
 		_presti_t = maxf(_presti_t - dt, 0.0)
 		_metas_t -= dt
 		if _metas_t <= 0.0:
