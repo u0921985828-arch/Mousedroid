@@ -23,6 +23,11 @@ const CULL := [40.0, 48.0, 56.0, 64.0, 72.0]
 const LOD := [10.0, 14.0, 18.0, 22.0, 26.0]
 
 var tier := 4
+## El escalon que elige el jugador es un techo: el regulador puede bajar
+## por debajo y solo vuelve a subir hasta el. Antes, tocar el boton apagaba el
+## regulador para siempre y un movil a 24 fps se quedaba en Maxima.
+var techo := 4
+## Lo apaga solo el banco de capturas, que necesita la calidad fija.
 var auto := true
 var fps_smooth := 60.0
 
@@ -77,7 +82,7 @@ func _process(dt: float) -> void:
 	if p80 > DOWN_AT and tier > 0:
 		set_tier(tier - 1)
 		_cooldown = 1.2
-	elif p80 < UP_AT and tier < 4:
+	elif p80 < UP_AT and tier < techo:
 		set_tier(tier + 1)
 		_cooldown = 3.5                # subir con mas calma que bajar
 
@@ -92,8 +97,8 @@ func set_tier(t: int) -> void:
 
 
 func cycle() -> void:
-	auto = false
-	set_tier((tier + 1) % 5)
+	techo = (tier + 1) % 5
+	set_tier(techo)
 
 
 ## Lo que de verdad cuesta en movil: resolucion interna, sombras y niebla.
@@ -116,6 +121,8 @@ func apply() -> void:
 	if _sun:
 		_sun.shadow_enabled = tier >= 2
 		_sun.directional_shadow_max_distance = [0.0, 0.0, 40.0, 70.0, 100.0][tier]
+		# Interpolacion: la sombra se desvanece en el ultimo 25 % del alcance en vez de cortarse de golpe.
+		_sun.directional_shadow_fade_start = 0.75
 		_sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_ORTHOGONAL,
 			DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
 			DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][tier]
