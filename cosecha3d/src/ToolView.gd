@@ -147,6 +147,7 @@ func _ropa_mat(rough: float) -> StandardMaterial3D:
 func _piel_mat() -> StandardMaterial3D:
 	if _piel == null:
 		_piel = _ropa_mat(0.70)
+		_piel.vertex_color_use_as_albedo = true
 		_colorear_ropa()
 	return _piel
 
@@ -216,76 +217,46 @@ func _antebrazo(root: Node3D, w: Vector3) -> void:
 	root.add_child(pn)
 
 
-## Mano abierta, palma abajo, relajada: como la de una foto. Cuatro dedos de
-## tres falanges, algo separados y curvados hacia abajo, con su uña; dorso que
-## se ensancha hacia los nudillos, pulgar largo con su almohadilla y muñeca fina.
+## Mano abierta, palma abajo, relajada: una sola malla (Mano.gd) que se
+## reescribe al doblar los dedos. Mientras recoges, los dedos se cierran y se
+## abren al ritmo de la cadencia; en reposo respira un poco.
+var _mano_malla: ArrayMesh
+var _mano_curl := -1.0
+var _mano_t := 0.0
+var _mano_c := 0.0
+
 func _mano_abierta(root: Node3D) -> void:
-	var m := _piel_mat()
-	var una := _color(Color(0.96, 0.82, 0.76), 0.0, 0.35)
-	# Dorso y palma: dos elipsoides que se funden, sin aristas de caja.
-	var pal := SphereMesh.new()
-	pal.radius = 1.0; pal.height = 2.0; pal.radial_segments = 16; pal.rings = 8
-	var p1n := _mi(pal, m, Vector3(0.002, 0.000, -0.052))
-	p1n.scale = Vector3(0.043, 0.0125, 0.040)
-	root.add_child(p1n)
-	var p2n := _mi(pal, m, Vector3(0.002, -0.001, -0.016))
-	p2n.scale = Vector3(0.032, 0.0125, 0.032)
-	root.add_child(p2n)
-	# Almohadilla del pulgar, bajo la palma.
-	var thn := _mi(pal, m, Vector3(-0.025, -0.008, -0.030))
-	thn.scale = Vector3(0.017, 0.011, 0.028)
-	root.add_child(thn)
-	# indice, corazon, anular, meñique: x del nudillo, largos de las tres falanges.
-	var xs := [-0.0315, -0.0105, 0.0105, 0.0315]
-	var falanges := [[0.038, 0.023, 0.019], [0.042, 0.026, 0.020], [0.039, 0.024, 0.019], [0.031, 0.018, 0.016]]
-	var abre := [-0.20, -0.06, 0.08, 0.26]            # separacion lateral, rad
-	var curva := [0.13, 0.17, 0.21, 0.26]             # cuanto se doblan hacia abajo
-	for f in 4:
-		var k := Vector3(xs[f], 0.000, -0.080 + (0.004 if f == 3 else 0.0) + (-0.002 if f == 1 else 0.0))
-		_bola(root, k + Vector3(0, 0.003, 0), 0.0098, m)
-		var p := k
-		var cabeceo := 0.10
-		var radios := [0.0088, 0.0079, 0.0071]
-		for j in 3:
-			cabeceo += float(curva[f]) * (0.55 + 0.45 * j)
-			var d := Vector3(sin(float(abre[f])), -sin(cabeceo), -cos(cabeceo) * cos(float(abre[f]))).normalized()
-			var q := p + d * float(falanges[f][j])
-			_hueso(root, p, q, float(radios[j]), m)
-			if j == 2:
-				# Uña sobre la yema.
-				var un := _mi(_box_bisel(Vector3(0.011, 0.002, 0.011), 0.0008), una, (p + q) * 0.5 + Vector3(0, float(radios[j]) * 0.78, 0))
-				un.look_at_from_position(un.position, un.position + d, Vector3.UP)
-				root.add_child(un)
-			p = q
-	# Pulgar: metacarpiano grueso, y dos falanges que salen hacia delante y fuera.
-	var t0 := Vector3(-0.026, -0.008, -0.004)
-	var t1 := Vector3(-0.046, -0.012, -0.030)
-	var t2 := Vector3(-0.058, -0.017, -0.054)
-	var t3 := Vector3(-0.060, -0.024, -0.075)
-	_hueso(root, t0, t1, 0.0108, m)
-	_hueso(root, t1, t2, 0.0096, m)
-	_hueso(root, t2, t3, 0.0086, m)
-	var unp := _mi(_box_bisel(Vector3(0.012, 0.002, 0.012), 0.0008), una, (t2 + t3) * 0.5 + Vector3(0, 0.0072, 0))
-	root.add_child(unp)
-	_antebrazo(root, Vector3(0.002, -0.004, 0.004))
+	_mano_malla = ArrayMesh.new()
+	_mano_curl = -1.0
+	var Mano := load("res://src/Mano.gd")
+	Mano.abierta(_mano_malla, 0.0)
+	_mano_curl = 0.0
+	var n := MeshInstance3D.new()
+	n.mesh = _mano_malla
+	n.material_override = _sin_sombra(_piel_mat())
+	root.add_child(n)
+	_antebrazo(root, Vector3(0.002, -0.004, 0.012))
+
+
+## Pone los dedos en `curl` (0 abierta .. 1 cerrada) si cambio de verdad.
+func _mano_doblar(curl: float) -> void:
+	if _mano_malla == null or absf(curl - _mano_curl) < 0.025:
+		return
+	_mano_curl = curl
+	var Mano := load("res://src/Mano.gd")
+	Mano.abierta(_mano_malla, curl)
 
 
 ## Puño cerrado sobre un mango que corre por el eje Z local, centrado en el
-## origen. Agarre de escoba: dorso arriba, dedos que bajan por la izquierda y
-## se meten por debajo, pulgar que cierra desde la derecha.
+## origen (Mano.gd lo construye en una sola malla).
 func _puno(root: Node3D) -> void:
-	var m := _piel_mat()
-	root.add_child(_mi(_box_bisel(Vector3(0.050, 0.024, 0.074), 0.010), m, Vector3(0.006, 0.030, 0.0), Vector3(0, 0, 0.35)))
-	for f in 4:
-		var z := -0.027 + f * 0.018
-		var k := Vector3(-0.016, 0.034, z)
-		var p1 := Vector3(-0.032, 0.008, z)
-		var p2 := Vector3(-0.020, -0.020, z + 0.002)
-		_bola(root, k, 0.0105, m)
-		_hueso(root, k, p1, 0.0094, m)
-		_hueso(root, p1, p2, 0.0086, m)
-	_hueso(root, Vector3(0.028, 0.018, 0.030), Vector3(0.028, -0.006, 0.004), 0.0115, m)
-	_hueso(root, Vector3(0.028, -0.006, 0.004), Vector3(0.010, -0.020, -0.016), 0.0100, m)
+	var malla := ArrayMesh.new()
+	var Mano := load("res://src/Mano.gd")
+	Mano.puno(malla)
+	var n := MeshInstance3D.new()
+	n.mesh = malla
+	n.material_override = _sin_sombra(_piel_mat())
+	root.add_child(n)
 
 
 ## Donde va el puño en cada herramienta y como se gira para que su eje Z
@@ -519,6 +490,14 @@ func tick(dt: float, speed01: float, using: bool, grounded: bool) -> void:
 	_sway = _sway.lerp(Vector2.ZERO, clampf(dt * 7.0, 0, 1))
 	if _glow:
 		_glow.light_energy = _use_amt * (0.7 + 0.5 * (level / 5.0))
+	if level == 0 and _mano_malla != null:
+		# A mano limpia: la mano respira y, al recoger, agarra y suelta.
+		_mano_t += dt
+		var objetivo := 0.04 + 0.03 * sin(_mano_t * 1.7)
+		if using:
+			objetivo = 0.12 + 0.62 * (0.5 + 0.5 * sin(_mano_t * 11.0))
+		_mano_c = lerpf(_mano_c, objetivo, clampf(dt * 16.0, 0.0, 1.0))
+		_mano_doblar(_mano_c)
 
 	_tick_flight(dt)
 

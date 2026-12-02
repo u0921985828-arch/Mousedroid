@@ -179,3 +179,11 @@ Estado de partida: cambios de transporte visible y báscula escritos (`Acarreo.g
 - Conducción: asiento por máquina (`Machine.ASIENTOS`, tiers 0–3), ojos y cámara exterior por tamaño, tecla de vista alterna cabina/exterior.
 - Plantas apartan malas (mitad de la tasa). Nombres de variedad por cultivo.
 - Sonda: 131 comprobaciones, 0 fallos. La dorada se cobra al recoger (aviso y bonus), no hay pieza dorada visible en el campo.
+
+## Turno 2 dic (h) · terreno, física, mano, clima, doradas
+- `Terreno.gd`: relieve con una sola función `altura(x,z)` (malla, collider, animales, pinos y árboles la usan). Llano dentro de la valla, en el patio y en el valle del río (este y sur); lomas al oeste y norte y un cerro de 60 m que se sube andando (pendiente máx. < 0,9). Portillo en la valla oeste (`Cfg.PORT_Z`) y `Player.confine` deja salir al monte.
+- Física: `Cfg.GRAVEDAD` 9,81, salto de 0,86 m, poca inercia en el aire, cuestas que cansan/empujan, caída terminal y pegado al suelo bajando.
+- `Mano.gd`: mano de una sola malla (tubos lofteados con normales propias). Abierta con 0..1 de cierre que se anima al recoger; puño en las herramientas.
+- `Clima.gd`: lluvia, confeti de feria y moscas de plaga como partículas que siguen al jugador, más tinte de luz.
+- Doradas visibles (MultiMesh dorado, `Field.dorada_cogida`), `Field.replantar()` para Nueva cosecha, selector de cultivo oculto (solo zanahorias).
+- Sonda: 141 comprobaciones, 0 fallos.
