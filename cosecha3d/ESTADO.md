@@ -212,3 +212,13 @@ Estado de partida: cambios de transporte visible y báscula escritos (`Acarreo.g
   primitivas y los dibujados por cuadro.
 - Ya estaban hechos de turnos anteriores, revisados: herramienta en tercera persona (escala 2,2 en
   `Personaje.poner_herramienta`) y volumen de música/efectos en Ajustes.
+
+## Turno 2 dic (j) · optimización y APK de prueba
+- Hecho: LOD de zanahoria (162 → 33 tris), caballones y matas por sector,
+  pinos y copa más baratos, colores del terreno precalculados (paisaje
+  863 → 172 ms), montaje 1 227 → 583 ms. Commit f07cff6. Probe 161/0.
+- APK de prueba: `salida/Cosecha3D-prueba.apk`, firmada con la clave de
+  depuración de Godot (`cosecha.keystore` no se encontró con contraseña
+  conocida). NO es la firma de release: desinstalar antes la versión anterior.
+- Pendiente: medir en móvil real; capturas tras el cambio de LOD; perfil de
+  scripts por fotograma (`_process` de animales).
