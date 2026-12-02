@@ -1,0 +1,12 @@
+salida/
+android/
+cosecha3d/
+.godot/
+*.apk
+*.aab
+build/
+dist/
+*.tmp
+.DS_Store
+*.swp
+*~
