@@ -55,7 +55,7 @@ func _ready() -> void:
 	cam.position = _cam_base
 	cam.fov = 74.0
 	cam.near = 0.05
-	cam.far = 260.0
+	cam.far = 900.0
 	add_child(cam)
 
 	tool_view = ToolView.new()

@@ -108,6 +108,11 @@ func _ready() -> void:
 	add_child(ambiente)
 	ambiente.fauna = fauna
 	_build_animales()
+	var paisaje: Node3D = (preload("res://src/Paisaje.gd") as GDScript).new()
+	paisaje.name = "Paisaje"
+	add_child(paisaje)
+	paisaje.poblar(player)
+	ambiente.pasto = paisaje.pasto
 	# Parcela del vecino, junto al borde este de la finca (dentro del alcance del jugador).
 	raid = RaidScript.new()
 	raid.name = "ParcelaVecino"

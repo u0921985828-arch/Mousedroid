@@ -157,3 +157,12 @@ Estado de partida: cambios de transporte visible y báscula escritos (`Acarreo.g
 - [ ] (3) Triángulo de zona de recogida: solo el visual, sin tapar al personaje; ajustable en Ajustes
 - [ ] (4) Menú: «Taller» de mejoras separado de «Ajustes» del juego; apartados ordenados
 - [ ] (3) Verificación: probe, capturas, 854x480; APK solo cuando Eddie lo pida
+
+## Turno 2 dic (e) · pedidos de Eddie, cerrados
+
+- Taller (5 pestañas) separado de Ajustes del juego (engranaje en la cabecera, «‹ Taller» para volver). Ajustes añade Música y Efectos.
+- Campo 9×9 (81 sectores, 11 340 cultivos); patio desplazado con `Cfg.PATIO_DZ`. Recogida libre por todo el campo.
+- Colisiones: hojas del portón, plantas, cochera y portera (`Build.solido`).
+- Paisaje (`Paisaje.gd`): montañas N/O con pinos, valle E/S con río, colinas; vacas y caballos (`Pasto.gd`) fuera de la valla, con mugido y relincho.
+- Herramientas con forma y color propios; pasos, salto y aterrizaje con sonido.
+- Capturas: `SHOTS_NUEVO=1 xvfb-run ... -- --shots` (1280×720 y 854×480). Probe 100/0. APK sin generar, a petición.

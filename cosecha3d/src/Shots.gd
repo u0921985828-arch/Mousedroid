@@ -56,6 +56,10 @@ func _go() -> void:
 	Quality.set_tier(4)
 	var s: int = m.current_sector
 	var c := Cfg.sector_center(s)
+	if OS.has_environment("SHOTS_NUEVO"):
+		await _nuevas(c)
+		m.get_tree().quit()
+		return
 
 	# 1. Lo primero que ve el jugador: sector asignado, marco ambar, campo.
 	_aim(c + Vector3(0, 0, Cfg.SECTOR_SIZE * 0.42), PI, -0.16)
@@ -300,3 +304,59 @@ func _go() -> void:
 	print("======================================================\n")
 	await get_tree().process_frame
 	m.get_tree().quit(0)
+
+
+## Camara suelta para ver lo que queda fuera de la valla (el jugador no sale).
+func _vista(desde: Vector3, hacia: Vector3, nombre: String) -> void:
+	var cam := Camera3D.new()
+	cam.far = 900.0
+	cam.fov = 70.0
+	m.add_child(cam)
+	cam.global_position = desde
+	cam.look_at(hacia, Vector3.UP)
+	cam.make_current()
+	await _shot(nombre)
+	m.player.cam.make_current()
+	cam.queue_free()
+
+
+## Lo ultimo que se ha pedido: paisaje, animales, herramientas, transporte.
+func _nuevas(c: Vector3) -> void:
+	var half := Cfg.FIELD_SIZE * 0.5
+	await _vista(Vector3(0, 5, 70), Vector3(0, 30, -350), "40-montanas-norte")
+	await _vista(Vector3(-30, 5, 30), Vector3(-320, 28, 40), "41-montanas-oeste")
+	await _vista(Vector3(30, 5, 0), Vector3(340, 4, 190), "42-valle")
+	await _vista(Vector3(-half - 22.0, 2.4, 32.0), Vector3(-half - 46.0, 1.0, 24.0), "43-vacas")
+	await _vista(Vector3(half + 26.0, 2.4, -20.0), Vector3(half + 50.0, 1.0, -28.0), "44-caballos")
+	await _vista(Vector3(0, 40, half + 40.0), Vector3(0, 0, 0), "45-campo-grande")
+	# Herramientas, una a una, en primera persona sobre el campo.
+	for lv in range(1, Cfg.TOOLS.size()):
+		_aim(c + Vector3(0, 0, 3.0), PI, -0.40)
+		m.player.set_tool(lv, false)
+		m._rebuild_cone()
+		_sim(0.5, true)
+		await _shot("46-herramienta-%d" % lv)
+	# Triangulo de recogida siempre visible, y salto (cuerpo en el aire).
+	Settings.zona = 2
+	_aim(c + Vector3(0, 0, 3.0), PI, -0.40)
+	m.player.set_tool(3, false)
+	m._rebuild_cone()
+	await _shot("47-triangulo")
+	Settings.zona = 1
+	m.player.velocity.y = 4.0
+	m.player.position.y = 0.6
+	await _shot("48-salto")
+	# Zanahorias en vuelo hacia el granero.
+	var g: Vector3 = m.deposit.global_position
+	_aim(g + Vector3(-3.0, 0, 9.0), -0.2, -0.05)
+	m.player.load_now = 60
+	m.player.load_changed.emit(60, m.player.capacity())
+	m._do_dump()
+	m.acarreo._process(0.5)
+	await _shot("49-acarreo")
+	m.hud.set_options(true)
+	await _shot("50-ajustes-juego")
+	m.hud.set_options(false)
+	m.hud.set_shop(true, 900, m.player.tool_level)
+	await _shot("51-taller")
+	m.hud.set_shop(false, 900, m.player.tool_level)

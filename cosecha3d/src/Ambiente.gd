@@ -43,6 +43,9 @@ var _next3d := 0
 var fauna: Node                        ## para sacar la posicion de los pajaros
 var zumbido: AudioStreamWAV            ## bucle de la mosca (lo usa Mosca.gd)
 var gallinas: Array = []
+var pasto: Array = []                  ## vacas y caballos de fuera de la valla
+var _muu: AudioStreamWAV
+var _relincho: AudioStreamWAV
 
 
 func _ready() -> void:
@@ -60,6 +63,8 @@ func _ready() -> void:
 		var f0 := 2600.0 + k * 700.0
 		_pio.append(_hacer(0.32, func(t: float, d: float) -> float: return _voz_pio(t, d, f0, k), false))
 	_cacareo = _hacer(0.45, _voz_cacareo, false)
+	_muu = _hacer(1.3, _voz_muu, false)
+	_relincho = _hacer(1.0, _voz_relincho, false)
 	zumbido = _hacer(1.0, _voz_zumbido, true)
 	for i in 6:
 		var p := AudioStreamPlayer3D.new()
@@ -129,6 +134,21 @@ func _voz_zumbido(t: float, _d: float) -> float:
 
 
 ## Cacareo: tres golpes nasales que bajan de tono.
+## Mugido: tono grave con vibrato lento y caida al final.
+func _voz_muu(t: float, d: float) -> float:
+	var f := 118.0 - 16.0 * (t / d) + sin(t * 31.0) * 3.0
+	var e := sin(clampf(t / d, 0.0, 1.0) * PI) * 0.9
+	return (sin(TAU * f * t) * 0.6 + sin(TAU * f * 2.0 * t) * 0.3 + sin(TAU * f * 3.0 * t) * 0.12) * e * 0.5
+
+
+## Relincho: barrido agudo que cae, con temblor.
+func _voz_relincho(t: float, d: float) -> float:
+	var u := t / d
+	var f := (1100.0 - 650.0 * u) * (1.0 + sin(t * 46.0) * 0.04)
+	var e := sin(clampf(u, 0.0, 1.0) * PI) * 0.8
+	return (sin(TAU * f * t) * 0.5 + sin(TAU * f * 2.0 * t) * 0.25) * e * 0.42
+
+
 func _voz_cacareo(t: float, _d: float) -> float:
 	var paso := 0.13
 	var i := int(t / paso)
@@ -296,6 +316,10 @@ func _ambiente(dt: float) -> void:
 		var b: Dictionary = aves[randi() % aves.size()]
 		donde = (b["node"] as Node3D).global_position if b.has("node") else donde
 	_sonar3d(_pio[randi() % _pio.size()], donde, randf_range(0.9, 1.15), -8.0)
+	if not pasto.is_empty() and randf() < 0.30:
+		var a: Node3D = pasto[randi() % pasto.size()]
+		var vaca: bool = a.get("tipo") == "vaca"
+		_sonar3d(_muu if vaca else _relincho, a.global_position + Vector3(0, 1.2, 0), randf_range(0.9, 1.1), -4.0)
 	if not gallinas.is_empty() and randf() < 0.45:
 		var g: Node3D = gallinas[randi() % gallinas.size()]
 		_sonar3d(_cacareo, g.global_position, randf_range(0.92, 1.1), -6.0)
