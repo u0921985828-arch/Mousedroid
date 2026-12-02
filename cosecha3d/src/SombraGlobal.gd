@@ -12,8 +12,8 @@ var main: Node3D
 func _ready() -> void:
 	main = get_parent()
 	var malla = PlaneMesh.new()
-	# Un poco mas grande que el campo para no dejar huecos en las orillas.
-	malla.size = Vector2(Cfg.GRID * Cfg.SECTOR_SIZE, Cfg.GRID * Cfg.SECTOR_SIZE) * 1.1
+	# Mucho mas grande que todo lo visible. Sigue la camara para no dejar huecos.
+	malla.size = Vector2.ONE * 500.0
 
 	mi = MeshInstance3D.new()
 	mi.mesh = malla
@@ -31,6 +31,11 @@ func _ready() -> void:
 
 
 func _process(_dt: float) -> void:
+	# La sombra sigue la camara horizontalmente, siempre cubre lo visible.
+	# No tiene offset vertical: queda en el suelo.
+	var cam_pos = main.get_viewport().get_camera_3d().global_position
+	mi.global_position = Vector3(cam_pos.x, 0.02, cam_pos.z)
+
 	# La sombra se oscurece cuando el sol esta bajo (rasancia alta).
 	# De dia (sol alto) es casi transparente; al amanecer/atardecer es mas oscura.
 	var rasancia = SolScript.rasancia(main.hora)
