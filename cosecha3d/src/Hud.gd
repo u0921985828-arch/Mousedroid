@@ -48,6 +48,7 @@ signal buy_skin(index: int)
 signal buy_machine(index: int)
 signal buy_planta(index: int)
 signal ruleta_pressed()
+signal jump_pressed()
 signal vista_pressed()
 signal buy_ropa(kind: String, index: int)
 
@@ -119,6 +120,7 @@ var _seeds_count: Label
 var _money: Label
 var _btn_shop: Button
 var _btn_ruleta: Button
+var _btn_salto: Button
 var _ruleta_on := false
 var _combo_lbl: Label
 var _combo_n := 0
@@ -819,6 +821,13 @@ func _build_thumb() -> void:
 	st.add_child(_load_txt)
 	_kc_e = _keycap("E")
 	_btn_harvest.add_child(_kc_e)
+
+	# Saltar: pastilla encima del disco de recoger, mismo lado.
+	_btn_salto = _btn("Saltar", "secondary", "", 80.0)
+	_btn_salto.name = "BotonSaltar"
+	_btn_salto.focus_mode = Control.FOCUS_NONE
+	_btn_salto.pressed.connect(func() -> void: jump_pressed.emit())
+	add_child(_btn_salto)
 
 	# Vaciar: solo existe cuando sirve (junto al granero y con carga).
 	_btn_dump = Button.new()
@@ -2234,6 +2243,7 @@ func apply_handed() -> void:
 	_look_zone.anchor_right = 0.46 if L else 1.0
 	var ins := ANILLO + 4.0
 	_anclar(_btn_harvest, ins, ins, DISCO, DISCO, L)
+	_anclar(_btn_salto, ins + 18.0, ins + DISCO + 14.0, 80.0, 80.0, L)
 	# Arriba tambien en espejo: la cuenta y Taller van del lado del disco (el
 	# pulgar que no conduce); el trabajo y los avisos, al otro.
 	var bh := _bh()

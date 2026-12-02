@@ -28,6 +28,7 @@ const CELLS_PER_SECTOR := CELLS_PER_SIDE * CELLS_PER_SIDE
 
 # --- Economia ---------------------------------------------------------------
 const COIN_PER_CROP := 1.8            ## medido en v29
+const JUMP_SPEED := 6.0               ## m/s al saltar: ~1 m de altura con la gravedad del jugador
 const KG_ZANAHORIA := 0.11            ## peso medio de una zanahoria: lo que marca la bascula
 const SECTOR_REWARD_MIN := 120           ## antes 40: el sector de borde no pagaba casi nada
 const SECTOR_REWARD_MAX := 320
@@ -236,6 +237,7 @@ func _setup_input() -> void:
 		"calidad": [KEY_F5],
 		"pausa": [KEY_ESCAPE],
 		"vista": [KEY_V],
+		"saltar": [KEY_X],
 	}
 	for action: String in m:
 		if not InputMap.has_action(action):
@@ -251,6 +253,7 @@ func _setup_input() -> void:
 	var pad := {
 		"recolectar": [JOY_BUTTON_A, JOY_BUTTON_RIGHT_SHOULDER],
 		"vaciar": [JOY_BUTTON_X],
+		"saltar": [JOY_BUTTON_LEFT_SHOULDER],
 		"tienda": [JOY_BUTTON_Y],
 		"pausa": [JOY_BUTTON_START, JOY_BUTTON_B],
 		"correr": [JOY_BUTTON_LEFT_STICK],

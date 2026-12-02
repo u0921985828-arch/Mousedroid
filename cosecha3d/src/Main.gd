@@ -160,6 +160,7 @@ func _ready() -> void:
 	ruleta.name = "Ruleta"
 	hud.get_parent().add_child(ruleta)
 	hud.ruleta_pressed.connect(_abrir_ruleta)
+	hud.jump_pressed.connect(func() -> void: player.jump_request = true)
 	hud.vista_pressed.connect(_toggle_vista)
 	ruleta.premio.connect(_on_premio)
 	ruleta.cerrada.connect(func() -> void: hud.set_ruleta(ruleta.disponible()))

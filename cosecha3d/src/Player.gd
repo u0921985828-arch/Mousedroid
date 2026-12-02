@@ -14,6 +14,7 @@ signal load_changed(now: int, cap: int)
 
 var input_move := Vector2.ZERO           ## x derecha, y adelante; -1..1
 var input_look := Vector2.ZERO           ## se consume cada fotograma
+var jump_request := false                ## salto pedido desde el tactil
 var menu_open := false                   ## con un menu abierto no se mueve ni se recoge
 var holding := false
 var running := false
@@ -227,6 +228,11 @@ func _move(dt: float) -> void:
 		if velocity.y < -2.0:
 			_landed_kick = minf(-velocity.y * 0.012, 0.09)
 		velocity.y = 0.0
+
+	# Despues de la gravedad: en el suelo, el salto no se borra con el apoyo.
+	if (jump_request or Input.is_action_just_pressed("saltar")) and is_on_floor() and not menu_open:
+		velocity.y = Cfg.JUMP_SPEED
+	jump_request = false
 
 	move_and_slide()
 
