@@ -66,7 +66,7 @@ const RED := Color(0.851, 0.259, 0.212)
 const WHITE := Color(1, 1, 1)
 const SHADOW := Color(0.05, 0.07, 0.10, 0.20)
 const HEAT_MAX := 5             ## niveles de vigilancia del vecino (ver Raid.gd)
-const TOOL_ICONS := ["cepillo", "cucharilla", "desplantador", "horca", "aspirador", "lsd9"]
+const TOOL_ICONS := ["mano", "desplantador", "horca", "azadilla", "aspirador", "lsd9"]
 
 # --- reticula ---
 const SEGURO := 14.0            ## del borde de la pantalla al primer pixel de HUD

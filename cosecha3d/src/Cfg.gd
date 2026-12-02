@@ -34,10 +34,10 @@ const SECTOR_REWARD_MAX := 320
 # --- Herramientas -----------------------------------------------------------
 ## nombre, coste, cadencia (zanahorias/s), alcance (m), carga, angulo del cono
 const TOOLS := [
-	{ "name": "Cepillo de dientes", "cost": 0,    "rate": 3.5,  "range": 2.7, "load": 8,   "cone": 26.0 },
-	{ "name": "Cucharilla",         "cost": 45,   "rate": 6.0,  "range": 3.4, "load": 18,  "cone": 28.0 },
-	{ "name": "Desplantador",       "cost": 190,  "rate": 9.0,  "range": 4.3, "load": 40,  "cone": 30.0 },
-	{ "name": "Horca de mano",      "cost": 520,  "rate": 13.0, "range": 5.4, "load": 85,  "cone": 32.0 },
+	{ "name": "Manos",              "cost": 0,    "rate": 3.5,  "range": 2.7, "load": 8,   "cone": 26.0 },
+	{ "name": "Desplantador",       "cost": 45,   "rate": 6.0,  "range": 3.4, "load": 18,  "cone": 28.0 },
+	{ "name": "Horca de mano",      "cost": 190,  "rate": 9.0,  "range": 4.3, "load": 40,  "cone": 30.0 },
+	{ "name": "Azadilla",          "cost": 520,  "rate": 13.0, "range": 5.4, "load": 85,  "cone": 32.0 },
 	{ "name": "Aspirador de huerta","cost": 1300, "rate": 18.0, "range": 6.8, "load": 180, "cone": 35.0 },
 	{ "name": "Recolector LSD-9",   "cost": 3000, "rate": 26.0, "range": 8.4, "load": 400, "cone": 38.0 },
 ]

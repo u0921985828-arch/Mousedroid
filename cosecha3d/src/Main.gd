@@ -898,7 +898,7 @@ func _new_game() -> void:
 	player.position = c + Vector3(0, 0.05, Cfg.SECTOR_SIZE * 0.36)
 	player.set_tool(0, false)
 	_place_granero()
-	hud.toast("Sector %s asignado · cepillo de dientes en mano"
+	hud.toast("Sector %s asignado · de momento, a mano"
 		% Cfg.sector_name(START_SECTOR), 6.0)
 
 

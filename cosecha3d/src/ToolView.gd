@@ -121,28 +121,51 @@ func _cone(r: float, h: float, sides := 12) -> CylinderMesh:
 	return c
 
 
+## Piel y manga de la mano desnuda (nivel 0). Cacheados: se crean una vez.
+var _piel: StandardMaterial3D
+var _manga: StandardMaterial3D
+
+func _piel_mat() -> StandardMaterial3D:
+	if _piel == null:
+		_piel = StandardMaterial3D.new()
+		_piel.albedo_color = Color(0.92, 0.72, 0.56)
+		_piel.roughness = 0.75
+	return _piel
+
+
+func _manga_mat() -> StandardMaterial3D:
+	if _manga == null:
+		_manga = StandardMaterial3D.new()
+		_manga.albedo_color = Color(0.30, 0.40, 0.55)
+		_manga.roughness = 0.95
+	return _manga
+
+
 func _build_model(lv: int) -> Node3D:
 	var root := Node3D.new()
 	var A := Assets
 	var mk := Marker3D.new()
 	mk.name = "Boquilla"
 	match lv:
-		0:  # Cepillo de dientes
-			root.add_child(_mi(_box(Vector3(0.013, 0.011, 0.185)), A.plastic_light_mat, Vector3(0, 0, 0.035)))
-			root.add_child(_mi(_box(Vector3(0.024, 0.010, 0.050)), A.plastic_light_mat, Vector3(0, 0, -0.078)))
-			root.add_child(_mi(_box(Vector3(0.022, 0.016, 0.044)), A.brush_mat, Vector3(0, 0.012, -0.082)))
-			mk.position = Vector3(0, 0.012, -0.106)
-		1:  # Cucharilla
-			root.add_child(_mi(_cyl(0.009, 0.22), A.metal_mat, Vector3(0, 0, 0.05), Vector3(PI / 2, 0, 0)))
-			var sc := SphereMesh.new(); sc.radius = 0.040; sc.height = 0.058; sc.radial_segments = 12; sc.rings = 6
-			root.add_child(_mi(sc, A.metal_mat, Vector3(0, 0.004, -0.085), Vector3(-0.5, 0, 0), Vector3(1, 0.42, 1.25)))
-			mk.position = Vector3(0, 0.01, -0.115)
-		2:  # Desplantador
+		0:  # Manos: antebrazo con manga, palma y dedos algo flexionados.
+			var piel := _piel_mat()
+			root.add_child(_mi(_cyl(0.034, 0.17, 10), _manga_mat(), Vector3(0, -0.006, 0.105), Vector3(PI / 2, 0, 0)))
+			root.add_child(_mi(_cyl(0.028, 0.05, 10), piel, Vector3(0, -0.004, 0.012), Vector3(PI / 2, 0, 0)))
+			root.add_child(_mi(_box(Vector3(0.072, 0.024, 0.078)), piel, Vector3(0, 0, -0.045)))
+			for f in 4:
+				var fx := -0.027 + f * 0.018
+				var largo := 0.060 if f == 1 or f == 2 else 0.050
+				root.add_child(_mi(_cyl(0.0085, largo, 6), piel,
+					Vector3(fx, -0.010, -0.084 - largo * 0.45), Vector3(PI / 2 + 0.38, 0, 0)))
+			root.add_child(_mi(_cyl(0.010, 0.048, 6), piel,
+				Vector3(-0.046, -0.006, -0.040), Vector3(PI / 2, 0.75, 0)))
+			mk.position = Vector3(0, -0.018, -0.130)
+		1:  # Desplantador
 			root.add_child(_mi(_cyl(0.013, 0.17, 8), A.plastic_mat, Vector3(0, 0, 0.075), Vector3(PI / 2, 0, 0)))
 			root.add_child(_mi(_box(Vector3(0.030, 0.016, 0.040)), A.metal_mat, Vector3(0, 0, -0.025)))
 			root.add_child(_mi(_box(Vector3(0.072, 0.008, 0.135)), A.metal_mat, Vector3(0, -0.004, -0.110), Vector3(-0.22, 0, 0), Vector3(1, 1, 1)))
 			mk.position = Vector3(0, -0.012, -0.172)
-		3:  # Horca de mano
+		2:  # Horca de mano
 			root.add_child(_mi(_cyl(0.015, 0.16, 8), A.plastic_mat, Vector3(0, 0, 0.078), Vector3(PI / 2, 0, 0)))
 			root.add_child(_mi(_box(Vector3(0.034, 0.018, 0.044)), A.metal_mat, Vector3(0, 0, -0.022)))
 			for i in 3:
@@ -150,6 +173,11 @@ func _build_model(lv: int) -> Node3D:
 				root.add_child(_mi(_cyl(0.0055, 0.145, 6), A.metal_mat,
 					Vector3(x, -0.010, -0.115), Vector3(PI / 2 - 0.20, 0, 0)))
 			mk.position = Vector3(0, -0.020, -0.180)
+		3:  # Azadilla: mango de madera, cuello curvo y hoja de cavar perpendicular.
+			root.add_child(_mi(_cyl(0.015, 0.19, 8), A.plastic_mat, Vector3(0, 0, 0.080), Vector3(PI / 2, 0, 0)))
+			root.add_child(_mi(_cyl(0.007, 0.060, 6), A.metal_mat, Vector3(0, -0.012, -0.040), Vector3(PI / 2 - 0.55, 0, 0)))
+			root.add_child(_mi(_box(Vector3(0.080, 0.075, 0.008)), A.metal_mat, Vector3(0, -0.050, -0.070), Vector3(0.25, 0, 0)))
+			mk.position = Vector3(0, -0.085, -0.075)
 		4:  # Aspirador de huerta
 			root.add_child(_mi(_cyl(0.046, 0.215, 14), A.plastic_mat, Vector3(0, 0.008, 0.055), Vector3(PI / 2, 0, 0)))
 			root.add_child(_mi(_cyl(0.050, 0.030, 14), A.metal_mat, Vector3(0, 0.008, -0.050), Vector3(PI / 2, 0, 0)))

@@ -59,7 +59,7 @@ func _go() -> void:
 
 	# 1. Lo primero que ve el jugador: sector asignado, marco ambar, campo.
 	_aim(c + Vector3(0, 0, Cfg.SECTOR_SIZE * 0.42), PI, -0.16)
-	m.hud.toast("Departamento de Superficie Agricola: sector %s asignado. Tienes un cepillo de dientes. Suerte." % Cfg.sector_name(s), 9.0)
+	m.hud.toast("Departamento de Superficie Agricola: sector %s asignado. De momento, a mano. Suerte." % Cfg.sector_name(s), 9.0)
 	await _shot("01-inicio")
 	# 1b. PC con el raton suelto: el cartel dice como volver a jugar.
 	m.hud.set_click_hint(true)
