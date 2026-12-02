@@ -14,6 +14,10 @@ const Build := preload("res://src/Build.gd")
 var carrot_mesh: ArrayMesh
 var _cultivo_aplicado := 0
 var carrot_loose_mesh: ArrayMesh   ## la misma raiz sin hojas en pie: para pilas
+## La plantada, pero barata, para los sectores que estan de lejos. El campo son
+## 11 340 piezas: a 162 triangulos cada una eran 1,94 M por cuadro, y a mas de
+## 26 m lo unico que se lee es la mancha verde del penacho.
+var carrot_far_mesh: ArrayMesh
 var hole_mesh: Mesh
 var ridge_mesh: Mesh               ## lomo del surco, unitario (ver Build.lomo)
 var ground_mat: StandardMaterial3D
@@ -50,6 +54,7 @@ func _ready() -> void:
 	_build_materials()
 	carrot_mesh = _build_carrot(true)
 	carrot_loose_mesh = _build_carrot(false)
+	carrot_far_mesh = _build_carrot(true, true)
 	hole_mesh = _build_hole()
 	ridge_mesh = Build.lomo()
 
@@ -310,12 +315,21 @@ func aplicar_cultivo(i: int) -> void:
 	var c: Dictionary = Cfg.CULTIVOS[clampi(i, 0, Cfg.CULTIVOS.size() - 1)]
 	_volcar(carrot_mesh, _forma_cultivo(c, true))
 	_volcar(carrot_loose_mesh, _forma_cultivo(c, false))
+	_volcar(carrot_far_mesh, _forma_lejos(c))
 
 
 func _forma_cultivo(c: Dictionary, en_pie: bool) -> ArrayMesh:
 	if String(c["forma"]) == "raiz":
 		return _build_carrot(en_pie)
 	return (preload("res://src/Cultivos.gd") as GDScript).construir(c, en_pie)
+
+
+## La version de lejos. Las formas de `Cultivos.gd` no tienen una propia, asi
+## que se les da la cosechada, que ya es la barata de las dos.
+func _forma_lejos(c: Dictionary) -> ArrayMesh:
+	if String(c["forma"]) == "raiz":
+		return _build_carrot(true, true)
+	return (preload("res://src/Cultivos.gd") as GDScript).construir(c, false)
 
 
 func _volcar(dest: ArrayMesh, src: ArrayMesh) -> void:
@@ -333,7 +347,7 @@ func _volcar(dest: ArrayMesh, src: ArrayMesh) -> void:
 ## (es lo unico que se ve de ella desde lejos, asi que es donde hay que gastar
 ## los triangulos), y la cosechada lleva el penacho cortado a dos dedos, como
 ## sale de verdad del campo. Por eso hay dos mallas y no una.
-func _build_carrot(en_pie := true) -> ArrayMesh:
+func _build_carrot(en_pie := true, lejos := false) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	var st := SurfaceTool.new()
 
@@ -343,6 +357,11 @@ func _build_carrot(en_pie := true) -> ArrayMesh:
 	# tumbada en un monton nadie las cuenta.
 	var segs := 8 if en_pie else 6
 	var rings := 7 if en_pie else 4
+	if lejos:
+		# Un prisma de cinco caras y dos anillos: 25 triangulos de raiz contra
+		# 120. El contorno aguanta porque `_raiz` sigue dando el perfil.
+		segs = 5
+		rings = 2
 	var h := 0.26
 	for r in rings:
 		var t0 := float(r) / rings
@@ -380,16 +399,23 @@ func _build_carrot(en_pie := true) -> ArrayMesh:
 	sl.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var briznas := 7 if en_pie else 5
 	var largo := 0.30 if en_pie else 0.055
+	if lejos:
+		briznas = 4
 	for i in briznas:
 		var a := TAU * i / briznas + 0.4
 		var dir := Vector3(cos(a), 0, sin(a))
 		# Abanico: cada brizna sale mas abierta que la anterior y se arquea.
 		var abre := 0.22 + 0.30 * float(i % 3) / 2.0
 		var ancho := 0.026 if en_pie else 0.020
+		# Mas ancha y de un tramo: de lejos cuenta el area verde, no la curva.
+		if lejos:
+			ancho = 0.040
 		var cl := C_LEAF.lerp(Color(0.26, 0.50, 0.14), float(i % 3) / 2.0)
 		var prev_l := Vector3(0, h - 0.01, 0) + dir.rotated(Vector3.UP, 0.55) * ancho
 		var prev_r := Vector3(0, h - 0.01, 0) + dir.rotated(Vector3.UP, -0.55) * ancho
 		var tramos := 3 if en_pie else 1
+		if lejos:
+			tramos = 1
 		for k in tramos:
 			var t1 := float(k + 1) / tramos
 			# Arco: sube y se va abriendo, y estrecha hacia la punta.
@@ -410,9 +436,12 @@ func _build_carrot(en_pie := true) -> ArrayMesh:
 	var root_m := StandardMaterial3D.new()
 	root_m.vertex_color_use_as_albedo = true
 	root_m.roughness = 0.55
-	root_m.normal_enabled = true
-	root_m.normal_texture = _normal_tex(0.35, 7, 1.8, 256)
-	root_m.normal_scale = 0.55
+	# De lejos el mapa de normales no se ve y es una muestra de textura por
+	# pixel en 11 000 piezas.
+	root_m.normal_enabled = not lejos
+	if not lejos:
+		root_m.normal_texture = _normal_tex(0.35, 7, 1.8, 256)
+		root_m.normal_scale = 0.55
 	acabado(root_m)
 	mesh.surface_set_material(0, root_m)
 

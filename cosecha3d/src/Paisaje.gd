@@ -17,18 +17,36 @@ const R_VALLE0 := 120.0
 var _rng := RandomNumberGenerator.new()
 var _noise := FastNoiseLite.new()
 var pasto: Array = []
+## Lo que tarda cada pieza del fondo, en milisegundos. La sonda lo imprime: la
+## fase «paisaje» era dos tercios del arranque y desde fuera no se veia cual.
+var tiempos: Dictionary = {}
+var _t := 0
 
 
 func _ready() -> void:
 	_rng.seed = 5150
 	_noise.seed = 77
 	_noise.frequency = 1.0
+	_t = Time.get_ticks_usec()
 	_build_suelo_lejano()
+	_marca("suelo lejano")
 	Terreno.construir(self)
+	_marca("relieve y pinos")
 	_build_montanas()
+	_marca("montanas")
 	_build_valle()
+	_marca("bancales")
 	_build_rio()
+	_marca("rio")
 	_build_colinas_valle()
+	_marca("colinas")
+
+
+## Cierra una pieza del fondo y la apunta en milisegundos.
+func _marca(nombre: String) -> void:
+	var t := Time.get_ticks_usec()
+	tiempos[nombre] = (t - _t) / 1000.0
+	_t = t
 
 
 func _mat(rough := 1.0, sin_niebla := false) -> StandardMaterial3D:
@@ -284,3 +302,4 @@ func poblar(jugador: Node3D, estorbos: Array = []) -> void:
 			a.color = opts[(i + int(absf(g[1].z))) % opts.size()]
 			add_child(a)
 			pasto.append(a)
+	_marca("animales de pasto")

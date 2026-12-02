@@ -100,14 +100,38 @@ static func construir(padre: Node3D) -> void:
 	for j in n:
 		for i in n:
 			alt[j * n + i] = altura(-L + i * PASO, -L + j * PASO)
+	# El color de cada nudo de la rejilla, una sola vez. Estaba dentro del
+	# bucle de quads y por vertice, con cuatro llamadas a `altura` para la
+	# pendiente: 417 600 muestras de ruido para 17 400 quads, y un nudo se
+	# recalculaba hasta seis veces. Era el 70 % del arranque (863 ms de 1 227).
+	# La pendiente sale de la propia rejilla por diferencias centradas: el
+	# original muestreaba a 2 m y aqui el vano es el paso, 4 m, asi que queda
+	# algo mas suave y el tono apenas se mueve.
+	var colores := PackedColorArray()
+	colores.resize(n * n)
+	for j in n:
+		for i in n:
+			var im := maxi(i - 1, 0)
+			var ip := mini(i + 1, n - 1)
+			var jm := maxi(j - 1, 0)
+			var jp := mini(j + 1, n - 1)
+			var dx := absf(alt[j * n + ip] - alt[j * n + im]) / float((ip - im) * PASO)
+			var dz := absf(alt[jp * n + i] - alt[jm * n + i]) / float((jp - jm) * PASO)
+			var x := -L + i * PASO
+			var z := -L + j * PASO
+			colores[j * n + i] = color(alt[j * n + i], dx + dz, Vector2(x, z).length(), x, z)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for j in n - 1:
 		for i in n - 1:
-			var h00 := alt[j * n + i]
-			var h10 := alt[j * n + i + 1]
-			var h01 := alt[(j + 1) * n + i]
-			var h11 := alt[(j + 1) * n + i + 1]
+			var k00 := j * n + i
+			var k10 := k00 + 1
+			var k01 := k00 + n
+			var k11 := k01 + 1
+			var h00 := alt[k00]
+			var h10 := alt[k10]
+			var h01 := alt[k01]
+			var h11 := alt[k11]
 			if maxf(maxf(h00, h10), maxf(h01, h11)) < 0.03:
 				continue
 			var x0 := -L + i * PASO
@@ -116,11 +140,9 @@ static func construir(padre: Node3D) -> void:
 			var p10 := Vector3(x0 + PASO, h10, z0)
 			var p01 := Vector3(x0, h01, z0 + PASO)
 			var p11 := Vector3(x0 + PASO, h11, z0 + PASO)
-			for tri: Array in [[p00, p01, p10], [p10, p01, p11]]:
-				for p: Vector3 in tri:
-					var pend := absf(altura(p.x + 2.0, p.z) - altura(p.x - 2.0, p.z)) / 4.0 + absf(altura(p.x, p.z + 2.0) - altura(p.x, p.z - 2.0)) / 4.0
-					st.set_color(color(p.y, pend, Vector2(p.x, p.z).length(), p.x, p.z))
-					st.add_vertex(p)
+			for tri: Array in [[p00, k00], [p01, k01], [p10, k10], [p10, k10], [p01, k01], [p11, k11]]:
+				st.set_color(colores[tri[1]])
+				st.add_vertex(tri[0])
 	st.generate_normals()
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
@@ -163,8 +185,18 @@ static func _pino() -> ArrayMesh:
 		cil.top_radius = q[0]
 		cil.bottom_radius = q[1]
 		cil.height = q[2]
-		cil.radial_segments = 7
-		cil.rings = 1
+		# Cinco caras y sin tapas. Son 1400 pinos de fondo a 147 triangulos
+		# cada uno —205 800, el grupo mas gordo del cuadro, por delante del
+		# campo entero— y a esa distancia ni la septima cara ni la tapa de
+		# arriba, que ademas queda dentro del piso siguiente, se ven.
+		cil.radial_segments = 5
+		# rings = 0: un solo anillo de caras. Con 1 eran el doble de lados
+		# partidos a media altura, que en un cono liso no se distinguen.
+		cil.rings = 0
+		cil.cap_top = false
+		# La tapa de abajo solo en el piso mas bajo: en ladera se mira el pino
+		# desde debajo y sin ella se le ve el hueco.
+		cil.cap_bottom = q[3] < 2.5
 		var arr := cil.get_mesh_arrays()
 		var col: Color = q[4]
 		var cols := PackedColorArray()
@@ -194,14 +226,21 @@ static func _arboles(padre: Node3D) -> void:
 		intentos += 1
 		var x := rng.randf_range(-330.0, 330.0)
 		var z := rng.randf_range(-330.0, 330.0)
-		var h := altura(x, z)
-		if h < 3.0 or h > 44.0 or _dist_nucleo(x, z) < ARRANQUE + 6.0:
-			continue
-		var pend := absf(altura(x + 2.0, z) - altura(x - 2.0, z)) / 4.0 + absf(altura(x, z + 2.0) - altura(x, z - 2.0)) / 4.0
-		if pend > 0.75:
+		# Las tres cribas van de la mas barata a la mas cara, y cada una tira
+		# la mitad de los candidatos. Estaban al contrario: primero la altura,
+		# luego la pendiente (cuatro muestras de ruido mas) y al final el
+		# bosquete, asi que los 40 000 intentos pagaban cinco octavas de ruido
+		# cada uno. Era la fase mas larga del arranque, 708 ms de 1 066.
+		if _dist_nucleo(x, z) < ARRANQUE + 6.0:
 			continue
 		# Agrupados en bosquetes: el ruido decide donde hay arboleda.
 		if _f().get_noise_2d(x * 0.8 + 50.0, z * 0.8) < -0.05:
+			continue
+		var h := altura(x, z)
+		if h < 3.0 or h > 44.0:
+			continue
+		var pend := absf(altura(x + 2.0, z) - altura(x - 2.0, z)) / 4.0 + absf(altura(x, z + 2.0) - altura(x, z - 2.0)) / 4.0
+		if pend > 0.75:
 			continue
 		pos.append(Vector3(x, h, z))
 	mm.instance_count = pos.size()

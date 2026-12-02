@@ -15,6 +15,12 @@ const TARGET := 1.0 / 60.0
 const DOWN_AT := 1.0 / 46.0            ## por encima de 21.7 ms, baja
 const UP_AT := 1.0 / 57.5              ## por debajo de 17.4 ms, puede subir
 const WINDOW := 28
+## Hasta donde se dibuja el campo, por escalon. Es lo unico geometrico que
+## toca el regulador: antes solo movia resolucion, sombras, niebla y brillo, y
+## en un movil flojo lo que sobra son triangulos, no pixeles.
+const CULL := [40.0, 48.0, 56.0, 64.0, 72.0]
+## Y hasta donde va la zanahoria buena; mas alla, la de 33 triangulos.
+const LOD := [10.0, 14.0, 18.0, 22.0, 26.0]
 
 var tier := 4
 var auto := true
@@ -34,6 +40,16 @@ func _ready() -> void:
 	Engine.max_fps = 60
 	if OS.has_feature("mobile"):
 		tier = 3                       # en tactil arranca en Alta; si no llega, baja solo
+
+
+## Distancia de descarte del escalon en curso.
+func cull_dist() -> float:
+	return CULL[clampi(tier, 0, 4)]
+
+
+## Distancia a la que la zanahoria pasa a la malla barata.
+func lod_dist() -> float:
+	return LOD[clampi(tier, 0, 4)]
 
 
 func bind(env: Environment, sun: DirectionalLight3D) -> void:

@@ -21,6 +21,9 @@ const SECTOR_SIZE := 20.0             ## metros de lado de un sector
 ## mas de lo que traga un movil de gama media. Mas alla de esto la pieza mide
 ## dos pixeles y lo que se ve es el caballon, que si se dibuja siempre.
 const CULL_DIST := 72.0
+## Hasta aqui la zanahoria buena (162 triangulos); de ahi a CULL_DIST, la
+## barata. Son los dos sectores de alrededor, que es lo que se pisa.
+const LOD_DIST := 26.0
 const FIELD_SIZE := GRID * SECTOR_SIZE
 const CROPS_PER_SECTOR := 140         ## 10 surcos de 14
 const CROPS_TOTAL := SECTORS * CROPS_PER_SECTOR   ## 11340

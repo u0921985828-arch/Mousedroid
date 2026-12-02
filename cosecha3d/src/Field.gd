@@ -58,6 +58,16 @@ var crop_at := PackedInt32Array()        ## posicion dentro del cubo de su celda
 # --- datos por sector -------------------------------------------------------
 var mm: Array[MultiMesh] = []
 var mmi: Array[MultiMeshInstance3D] = []
+## Lo mismo pero con la malla barata, para los sectores de lejos. Los dos
+## MultiMesh llevan SIEMPRE las mismas transformaciones y el mismo
+## visible_instance_count: el descarte solo decide cual de los dos se ve, asi
+## que no hay un dibujado mas, solo triangulos menos.
+var mm_far: Array[MultiMesh] = []
+var mmi_far: Array[MultiMeshInstance3D] = []
+## Piezas de otros nodos que se apagan con el mismo descarte, una por sector.
+## Las matas del fondo de los surcos entran aqui: eran un solo MultiMesh de
+## 17 496 piezas que se dibujaba entero mirase uno a donde mirase.
+var extra: Array[Node3D] = []
 var slot_crop: Array[PackedInt32Array] = []
 var alive_count := PackedInt32Array()
 var cells: Array = []                    ## [sector][celda] -> PackedInt32Array
@@ -68,7 +78,9 @@ var sector_state := PackedByteArray()    ## 0 cerrado, 1 asignado, 2 completado
 # --- marcos: un solo MultiMesh para los 36 sectores (144 barras, 1 dibujado) -
 var frames_mm: MultiMesh
 # --- caballones: los 360 surcos del campo en un MultiMesh, un dibujado -------
-var ridges_mm: MultiMesh
+var ridges_mm: MultiMesh              ## el del sector 0; el resto en ridges_all
+var ridges_mm_all: Array[MultiMesh] = []
+var ridges_mmi: Array[MultiMeshInstance3D] = []
 
 
 func build() -> void:
@@ -173,40 +185,47 @@ func _xform(id: int) -> Transform3D:
 	return Transform3D(b, crop_pos[id] - Vector3(0, crop_sink[id] * sc, 0))
 
 
-## Los 360 caballones del campo en un solo MultiMesh: un dibujado para todas
-## las filas de los 36 sectores. Van debajo de los cultivos y no colisionan;
-## son el suelo del sembrado, no un obstaculo.
+## Los caballones del campo, una tanda de FILAS por sector. Estuvieron en un
+## solo MultiMesh de 810 lomos, que era un dibujado unico pero 129 600
+## triangulos siempre puestos, mirase uno a donde mirase; partidos por sector
+## entran en el mismo descarte que los cultivos y solo salen los de cerca.
 func _build_ridges() -> void:
-	ridges_mm = MultiMesh.new()
-	ridges_mm.transform_format = MultiMesh.TRANSFORM_3D
-	ridges_mm.use_colors = true
-	ridges_mm.mesh = Assets.ridge_mesh
-	ridges_mm.instance_count = Cfg.SECTORS * FILAS
+	ridges_mm_all.clear(); ridges_mmi.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = world_seed ^ 0x5CA1AB1E
-	var n := 0
 	for s in Cfg.SECTORS:
 		var origin := Cfg.sector_center(s) - Vector3(Cfg.SECTOR_SIZE, 0, Cfg.SECTOR_SIZE) * 0.5
+		var rm := MultiMesh.new()
+		rm.transform_format = MultiMesh.TRANSFORM_3D
+		rm.use_colors = true
+		rm.mesh = Assets.ridge_mesh
+		rm.instance_count = FILAS
 		for fila in FILAS:
 			var p := origin + Vector3(Cfg.SECTOR_SIZE * 0.5, 0.0, fila_z(fila))
 			var b := Basis().scaled(Vector3(Cfg.SECTOR_SIZE, CABALLON_ALTO, CABALLON_ANCHO))
-			ridges_mm.set_instance_transform(n, Transform3D(b, p))
+			rm.set_instance_transform(fila, Transform3D(b, p))
 			# Cada surco con su tono: dos filas contiguas no se ven clonadas.
 			var t := rng.randf_range(0.88, 1.08)
-			ridges_mm.set_instance_color(n, Color(t, t, t))
-			n += 1
-	var ri := MultiMeshInstance3D.new()
-	ri.multimesh = ridges_mm
-	ri.name = "Caballones"
-	ri.material_override = Assets.soil_ridge_mat
-	# Sin sombra propia: 360 lomos tumbados cosian el suelo de rayas al sol
-	# bajo y no aportaban nada que el relieve no diga ya.
-	ri.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ri)
+			rm.set_instance_color(fila, Color(t, t, t))
+		var rmi := MultiMeshInstance3D.new()
+		rmi.multimesh = rm
+		rmi.name = "Caballones%02d" % s
+		rmi.material_override = Assets.soil_ridge_mat
+		rmi.custom_aabb = AABB(
+			Cfg.sector_center(s) - Vector3(Cfg.SECTOR_SIZE * 0.5, 0.1, Cfg.SECTOR_SIZE * 0.5),
+			Vector3(Cfg.SECTOR_SIZE, 1.0, Cfg.SECTOR_SIZE))
+		rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(rmi)
+		ridges_mm_all.append(rm)
+		ridges_mmi.append(rmi)
+	# Sin sombra propia (arriba, por sector): 810 lomos tumbados cosian el suelo
+	# de rayas al sol bajo y no aportaban nada que el relieve no diga ya.
+	ridges_mm = ridges_mm_all[0]
 
 
 func _build_nodes() -> void:
 	mm.clear(); mmi.clear(); slot_crop.clear(); holes_mm.clear(); holes_mmi.clear()
+	mm_far.clear(); mmi_far.clear()
 	for s in Cfg.SECTORS:
 		# --- cultivos del sector
 		var m := MultiMesh.new()
@@ -234,6 +253,26 @@ func _build_nodes() -> void:
 		mmi.append(inst)
 		slot_crop.append(sc)
 
+		# --- el mismo sector con la malla de lejos
+		var f := MultiMesh.new()
+		f.transform_format = MultiMesh.TRANSFORM_3D
+		f.mesh = Assets.carrot_far_mesh
+		f.instance_count = Cfg.CROPS_PER_SECTOR
+		for i in Cfg.CROPS_PER_SECTOR:
+			f.set_instance_transform(i, m.get_instance_transform(i))
+		f.visible_instance_count = Cfg.CROPS_PER_SECTOR
+		var finst := MultiMeshInstance3D.new()
+		finst.multimesh = f
+		finst.name = "Lejos%02d" % s
+		finst.custom_aabb = inst.custom_aabb
+		finst.visible = false
+		# Sin sombra: a 26 m la sombra de una zanahoria no se distingue y era
+		# duplicar el coste justo de lo que se venia a abaratar.
+		finst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(finst)
+		mm_far.append(f)
+		mmi_far.append(finst)
+
 		# --- huecos que deja la recoleccion
 		var hm := MultiMesh.new()
 		hm.transform_format = MultiMesh.TRANSFORM_3D
@@ -253,17 +292,27 @@ func _build_nodes() -> void:
 ## solo quita lo que queda detras; mirando al campo entero seguian entrando los
 ## 81 sectores. Se mide del borde del sector, no del centro, para que no
 ## desaparezca un sector que se tiene al lado. Devuelve cuantos quedan.
-func cull(desde: Vector3, lejos := Cfg.CULL_DIST) -> int:
+func cull(desde: Vector3, lejos := Cfg.CULL_DIST, fino := Cfg.LOD_DIST) -> int:
 	var n := 0
 	var l2 := lejos * lejos
+	var g2 := fino * fino
 	for s in mmi.size():
 		var c := Cfg.sector_center(s)
 		# Distancia al rectangulo del sector (0 si se esta dentro).
 		var dx := maxf(absf(desde.x - c.x) - Cfg.SECTOR_SIZE * 0.5, 0.0)
 		var dz := maxf(absf(desde.z - c.z) - Cfg.SECTOR_SIZE * 0.5, 0.0)
-		var cerca := dx * dx + dz * dz <= l2
-		mmi[s].visible = cerca
-		holes_mmi[s].visible = cerca
+		var d2 := dx * dx + dz * dz
+		var cerca := d2 <= l2
+		# Tres bandas: de cerca la malla buena, de lejos la barata, y mas alla
+		# nada. Los huecos siguen a la buena: son del tamano de una moneda y de
+		# lejos no se ven, asi que no hay version barata de ellos.
+		var fina := d2 <= g2
+		mmi[s].visible = fina
+		holes_mmi[s].visible = fina
+		mmi_far[s].visible = cerca and not fina
+		ridges_mmi[s].visible = cerca
+		if s < extra.size():
+			extra[s].visible = cerca
 		if cerca:
 			n += 1
 	return n
@@ -502,7 +551,9 @@ func reap(id: int) -> bool:
 	var sc: PackedInt32Array = slot_crop[s]
 	var moved := sc[last]
 	if moved != id:
-		mm[s].set_instance_transform(slot, _xform(moved))
+		var xf := _xform(moved)
+		mm[s].set_instance_transform(slot, xf)
+		mm_far[s].set_instance_transform(slot, xf)
 		sc[slot] = moved
 		crop_slot[moved] = slot
 	sc[last] = id
@@ -513,6 +564,7 @@ func reap(id: int) -> bool:
 		_pon_dorada(id)
 	alive_count[s] = last
 	mm[s].visible_instance_count = last
+	mm_far[s].visible_instance_count = last
 
 	# --- cubo de la celda
 	var bucket: Array[PackedInt32Array] = cells[s]
@@ -613,7 +665,9 @@ func _refill_from_alive() -> void:
 		for i in Cfg.CROPS_PER_SECTOR:
 			var id := s * Cfg.CROPS_PER_SECTOR + i
 			if crop_alive[id] == 1:
-				mm[s].set_instance_transform(n, _xform(id))
+				var xf := _xform(id)
+				mm[s].set_instance_transform(n, xf)
+				mm_far[s].set_instance_transform(n, xf)
 				sc[n] = id
 				crop_slot[id] = n
 				n += 1
@@ -632,6 +686,7 @@ func _refill_from_alive() -> void:
 		slot_crop[s] = sc
 		alive_count[s] = n
 		mm[s].visible_instance_count = n
+		mm_far[s].visible_instance_count = n
 		hm.visible_instance_count = hn
 	_rebuild_cells()
 	for s in Cfg.SECTORS:

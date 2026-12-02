@@ -497,7 +497,8 @@ func _granja() -> void:
 		if absf(f.crop_pos[id].z - (z0 + Field.fila_z(fila))) > Field.JITTER_ANCHO + 0.001:
 			fuera += 1
 	_ok("cada zanahoria sobre la cresta de su surco", fuera == 0, "%d fuera" % fuera)
-	_ok("un caballon por surco (360, un dibujado)", f.ridges_mm.instance_count == Cfg.SECTORS * Field.FILAS)
+	_ok("un caballon por surco, una tanda por sector",
+		f.ridges_mmi.size() == Cfg.SECTORS and f.ridges_mm.instance_count == Field.FILAS)
 	_ok("la valla frena fuera de la portera", Player.confine(Vector3(30, 0, -(Cfg.FIELD_SIZE * 0.5 + 2.6))).z >= -(Cfg.FIELD_SIZE * 0.5 + 2.5))
 	_ok("por la portera se pasa al patio", Player.confine(Vector3(Cfg.GATE_X, 0, -80.0 + Cfg.PATIO_DZ)).z == -80.0 + Cfg.PATIO_DZ)
 	_ok("el granero esta en el patio", Cfg.in_yard(m.deposit.global_position + Vector3(0, 0, -1)))
@@ -732,20 +733,77 @@ func _rendimiento() -> void:
 	# El reparto: de donde salen los triangulos del cuadro. Lo que se mide es
 	# el coste estatico de cada grupo (malla x instancias visibles), que no
 	# depende de la tarjeta y por tanto si dice algo de un movil.
-	var reparto := {}
-	_pesar(m, reparto)
-	var orden := reparto.keys()
-	orden.sort_custom(func(a, b): return reparto[a] > reparto[b])
-	var total := 0
-	for k: String in orden:
-		total += int(reparto[k])
-	for i in mini(6, orden.size()):
-		var k: String = orden[i]
-		_num("   %s" % k, "%d triangulos" % int(reparto[k]))
-	_num("triangulos de la escena", "%d" % total)
-	var vivos: int = m.field.cull(m.player.position)
+	# El reparto se mide SIEMPRE con las distancias del escalon mas alto: con
+	# las del escalon en curso, la cifra dependia de lo rapido que fuera la
+	# maquina que corre la sonda, que es justo lo que no debe decidir un
+	# presupuesto. El escalon de verdad se deja como dato.
+	_num("escalon de calidad al medir", "%s" % Quality.NAMES[clampi(Quality.tier, 0, 4)])
+	var vivos: int = m.field.cull(m.player.position, Cfg.CULL_DIST, Cfg.LOD_DIST)
 	_ok("rendimiento: los sectores lejanos no se dibujan", vivos < Cfg.SECTORS and vivos >= 4,
 		"%d sectores de %d" % [vivos, Cfg.SECTORS])
+	# Dos repartos: lo que hay montado y lo que de verdad queda puesto despues
+	# del descarte. El segundo es el que manda, y es el unico que baja cuando
+	# se apaga un sector.
+	var reparto := {}
+	_pesar(m, reparto, "", false)
+	var puesto := {}
+	_pesar(m, puesto, "", true)
+	var orden := puesto.keys()
+	orden.sort_custom(func(a, b): return puesto[a] > puesto[b])
+	var total := 0
+	for k: String in reparto.keys():
+		total += int(reparto[k])
+	var vista := 0
+	for k: String in orden:
+		vista += int(puesto[k])
+	for i in mini(6, orden.size()):
+		var k: String = orden[i]
+		_num("   %s puesto" % k, "%d triangulos" % int(puesto[k]))
+	# Y dentro del grupo mas gordo, quien lo llena: sin esto el reparto se
+	# queda en «Paisaje» y hay que adivinar cual de sus doce piezas es.
+	if orden.size() > 0:
+		var gordo: Node = m.get_node_or_null(NodePath(String(orden[0])))
+		if gordo != null:
+			var dentro := {}
+			for h in gordo.get_children():
+				var d := {}
+				_pesar(h, d, h.name, true)
+				var t := 0
+				for k: String in d.keys():
+					t += int(d[k])
+				if t > 0:
+					dentro[h.name] = t
+			var od := dentro.keys()
+			od.sort_custom(func(a, b): return dentro[a] > dentro[b])
+			for i in mini(5, od.size()):
+				_num("      %s/%s" % [orden[0], od[i]], "%d triangulos" % int(dentro[od[i]]))
+	_num("triangulos puestos", "%d" % vista)
+	_num("triangulos de la escena", "%d" % total)
+	_ok("rendimiento: menos de 700 000 triangulos puestos en Maxima", vista < 700000, "%d" % vista)
+	# La malla de lejos tiene que ser barata de verdad: si alguna vez se iguala
+	# a la buena, el descarte por nivel de detalle deja de servir para nada.
+	var t_cerca := _tris(Assets.carrot_mesh)
+	var t_lejos := _tris(Assets.carrot_far_mesh)
+	_ok("nivel de detalle: la zanahoria de lejos cuesta menos de un tercio",
+		t_lejos > 0 and t_lejos * 3 < t_cerca, "%d contra %d" % [t_lejos, t_cerca])
+	# Y nunca las dos a la vez en el mismo sector: seria pintar dos veces.
+	var dobles := 0
+	var finas := 0
+	for sx in Cfg.SECTORS:
+		if m.field.mmi[sx].visible and m.field.mmi_far[sx].visible:
+			dobles += 1
+		if m.field.mmi[sx].visible:
+			finas += 1
+	_ok("nivel de detalle: ningun sector lleva las dos mallas", dobles == 0, "%d" % dobles)
+	_ok("nivel de detalle: la malla buena solo en los sectores de al lado",
+		finas >= 1 and finas < vivos, "%d finos de %d cerca" % [finas, vivos])
+	# Y el regulador tiene que acortar las dos distancias al bajar de escalon.
+	var escalonado := true
+	for t in 4:
+		if Quality.CULL[t] >= Quality.CULL[t + 1] or Quality.LOD[t] >= Quality.LOD[t + 1]:
+			escalonado = false
+	_ok("calidad: cada escalon ve mas lejos que el anterior", escalonado,
+		"%.0f..%.0f m" % [Quality.CULL[0], Quality.CULL[4]])
 	await _frames(3)
 	# Cifras que NO dependen de la tarjeta: estas si valen para juzgar un movil.
 	# El tiempo por cuadro de aqui sale de llvmpipe (render por software) y no
@@ -756,13 +814,40 @@ func _rendimiento() -> void:
 	_ok("rendimiento: menos de 700 dibujados por cuadro",
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) < 700.0,
 		"%.0f" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	# Y el montaje: cuanto tarda cada fase en construirse. Es lo que se paga al
+	# abrir la app, una sola vez, y no lo ve ningun contador de fotogramas.
+	var tb := 0.0
+	var fases: Array = m.tiempos.keys()
+	fases.sort_custom(func(a, b): return m.tiempos[a] > m.tiempos[b])
+	for k: String in fases:
+		tb += float(m.tiempos[k])
+	for i in mini(6, fases.size()):
+		_num("   fase %s" % fases[i], "%.0f ms" % float(m.tiempos[fases[i]]))
+	var pai: Node = m.get_node_or_null("Paisaje")
+	if pai != null:
+		var pf: Array = pai.tiempos.keys()
+		pf.sort_custom(func(a, b): return pai.tiempos[a] > pai.tiempos[b])
+		for i in mini(4, pf.size()):
+			_num("      paisaje/%s" % pf[i], "%.0f ms" % float(pai.tiempos[pf[i]]))
+	_num("montaje completo", "%.0f ms" % tb)
+	# Tiempo de guion por cuadro: esto SI dice algo de un movil, porque lo
+	# gasta la CPU y no la tarjeta. El cuadro medio de arriba sale de llvmpipe
+	# y no vale; este no depende del render.
+	var tp := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	var tf := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+	_num("guion por cuadro (proceso / fisica)", "%.2f ms / %.2f ms" % [tp, tf])
+	# Sin comprobacion: TIME_PROCESS mide la vuelta entera del bucle principal,
+	# y con llvmpipe eso es esperar a la tarjeta. Queda como dato.
+	_ok("montaje: por debajo de 4 s", tb < 4000.0, "%.0f ms" % tb)
 	if falso:
 		_num("aviso", "con --headless estas cifras no valen; repetir con xvfb")
 
 
 ## Triangulos por grupo, subiendo cada malla al hijo directo de la raiz al que
 ## pertenece: asi se ve de un vistazo quien se come el cuadro.
-func _pesar(n: Node, fuera: Dictionary, grupo := "") -> void:
+func _pesar(n: Node, fuera: Dictionary, grupo := "", solo_visible := false) -> void:
+	if solo_visible and n is Node3D and not (n as Node3D).visible:
+		return
 	var g := grupo
 	if g == "" and n != m:
 		g = n.name
@@ -774,7 +859,7 @@ func _pesar(n: Node, fuera: Dictionary, grupo := "") -> void:
 	elif n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
 		fuera[g] = int(fuera.get(g, 0)) + _tris((n as MeshInstance3D).mesh)
 	for h in n.get_children():
-		_pesar(h, fuera, g)
+		_pesar(h, fuera, g, solo_visible)
 
 
 ## Triangulos de cualquier malla. `surface_get_array_len` solo existe en

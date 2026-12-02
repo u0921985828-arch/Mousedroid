@@ -23,6 +23,9 @@ const FarmScript := preload("res://src/Farm.gd")
 const CONO_ALTO := 0.14
 ## Huellas en planta de edificios y vallas, para que los bichos las rodeen.
 var _estorbos: Array = []
+## Las matas de los surcos, una tanda por sector. Se construyen con el decorado
+## (antes que el campo) y se le entregan al campo en cuanto existe.
+var _matas_sector: Array[Node3D] = []
 var _cull_t := 0.0
 var hud: Hud
 var sun: DirectionalLight3D
@@ -65,23 +68,35 @@ const COMBO_HITO := 25          ## cada 25 seguidas, propina en monedas
 var _cone_level := -1
 var _probe := false
 var _shots := false
+## Lo que tarda cada fase del montaje, en milisegundos. Es el unico sitio donde
+## se ve si el arranque se va por el campo, por el paisaje o por la interfaz;
+## son diez llamadas a get_ticks_usec en toda la partida.
+var tiempos: Dictionary = {}
+var _t_fase := 0
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	_probe = "--probe" in args
 	_shots = "--shots" in args
+	_t_fase = Time.get_ticks_usec()
 	_build_environment()
+	_fase("entorno")
 	_build_ground()
+	_fase("suelo")
 	_build_scenery()
+	_fase("decorado")
 
 	field = Field.new()
+	field.extra = _matas_sector
 	field.name = "Campo"
 	add_child(field)
 	field.build()
 	field.sector_progress.connect(_on_sector_progress)
 	field.sector_completed.connect(_on_sector_completed)
 	field.dorada_cogida.connect(_on_dorada)
+
+	_fase("campo")
 
 	player = Player.new()
 	player.name = "Jugador"
@@ -118,6 +133,8 @@ func _ready() -> void:
 			hud.toast("La planta aparta %d %s malas" % [n, Cfg.plural()] if n > 1 else "La planta aparta una pieza mala", 1.6))
 	farm.changed.connect(_refresh_farm)
 
+	_fase("jugador y granja")
+
 	_build_cone()
 	_build_particles()
 	_build_ambient()
@@ -128,13 +145,16 @@ func _ready() -> void:
 	ambiente.name = "Ambiente"
 	add_child(ambiente)
 	ambiente.fauna = fauna
+	_fase("cono, aire y ambiente")
 	_build_animales()
+	_fase("animales")
 	var paisaje: Node3D = (preload("res://src/Paisaje.gd") as GDScript).new()
 	paisaje.name = "Paisaje"
 	add_child(paisaje)
 	paisaje.poblar(player, _estorbos)
 	ambiente.pasto = paisaje.pasto
 	# Parcela del vecino, junto al borde este de la finca (dentro del alcance del jugador).
+	_fase("paisaje")
 	raid = RaidScript.new()
 	raid.name = "ParcelaVecino"
 	raid.position = Vector3(Cfg.FIELD_SIZE * 0.5 + 9.0, 0.0, 0.0)
@@ -147,6 +167,7 @@ func _ready() -> void:
 	# paneles con ancla 0 quedaban bien de chiripa (el desplazamiento es
 	# absoluto) y todo lo anclado a la derecha o abajo se iba a coordenadas
 	# negativas. Los botones existian y eran invisibles.
+	_fase("parcela del vecino")
 	var ui := CanvasLayer.new()
 	ui.name = "UI"
 	add_child(ui)
@@ -219,6 +240,7 @@ func _ready() -> void:
 	if not _probe and not _shots:
 		_metas_inicio()
 
+	_fase("interfaz y guardado")
 	_refresh_all()
 	if not _probe and not _shots and ruleta.disponible():
 		hud.toast("Tienes una tirada en la ruleta" if Progreso.racha == 0
@@ -230,6 +252,13 @@ func _ready() -> void:
 		sh.name = "Shots"
 		add_child(sh)
 		sh.run(self)
+
+
+## Cierra una fase del montaje y la apunta en milisegundos.
+func _fase(nombre: String) -> void:
+	var t := Time.get_ticks_usec()
+	tiempos[nombre] = (t - _t_fase) / 1000.0
+	_t_fase = t
 
 
 # ------------------------------------------------------------------- el mundo ---
@@ -702,10 +731,12 @@ func _tree_mesh() -> ArrayMesh:
 			_tri3(st, p0, q1, p1, cl)
 	# copa: cinco lobulos facetados apilados, hechos a mano para no pagar una
 	# SphereMesh de 200 triangulos por arbol. Verde mas claro arriba (al sol).
-	for lobe in 7:
-		var c := Vector3(cos(lobe * 2.4) * 0.95, 3.5 + lobe * 0.38, sin(lobe * 2.4) * 0.95)
-		var rad := 1.72 - lobe * 0.13
-		var rows := 5
+	# Seis lobulos de cuatro filas, no siete de cinco: la copa son 150 arboles
+	# a 518 triangulos y la mitad de cada esfera queda dentro de la de al lado.
+	for lobe in 6:
+		var c := Vector3(cos(lobe * 2.4) * 0.95, 3.5 + lobe * 0.44, sin(lobe * 2.4) * 0.95)
+		var rad := 1.72 - lobe * 0.15
+		var rows := 4
 		for r in rows:
 			var t0 := float(r) / rows * PI
 			var t1 := float(r + 1) / rows * PI
@@ -1385,6 +1416,10 @@ func _spawn_ring(center: Vector3) -> void:
 	var tor := TorusMesh.new()
 	tor.inner_radius = 0.92
 	tor.outer_radius = 1.0
+	# Un aro plano visto desde arriba: con los valores de serie (64 x 32) eran
+	# 4 096 triangulos para una cinta de 8 cm de grosor.
+	tor.rings = 24
+	tor.ring_segments = 5
 	m.mesh = tor
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1513,7 +1548,7 @@ func _process(dt: float) -> void:
 	_cull_t -= dt
 	if _cull_t <= 0.0:
 		_cull_t = 0.3
-		field.cull(player.position)
+		field.cull(player.position, Quality.cull_dist(), Quality.lod_dist())
 	deposit.tick(dt, player.position)
 	farm.tick(dt)
 	_tick_rings(dt)
@@ -1955,11 +1990,10 @@ func _build_cesped(rng: RandomNumberGenerator, half: float) -> void:
 	# Matas: en las lindes, mas altas; en el fondo del surco, bajas y ralas.
 	var paso := (Cfg.SECTOR_SIZE - Field.MARGEN * 2.0) / float(Field.FILAS - 1)
 	var n_lindes := (Cfg.GRID + 1) * 2 * 90
-	var n_surcos := Cfg.SECTORS * (Field.FILAS - 1) * 24
 	var gmm := MultiMesh.new()
 	gmm.transform_format = MultiMesh.TRANSFORM_3D
 	gmm.mesh = _grass_mesh()
-	gmm.instance_count = n_lindes + n_surcos
+	gmm.instance_count = n_lindes
 	var i := 0
 	for k in Cfg.GRID + 1:
 		var c := -half + k * Cfg.SECTOR_SIZE
@@ -1972,17 +2006,38 @@ func _build_cesped(rng: RandomNumberGenerator, half: float) -> void:
 			sc = rng.randf_range(0.55, 1.0)
 			bs = Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.2), sc))
 			gmm.set_instance_transform(i, Transform3D(bs, Vector3(t, 0, c + off))); i += 1
+	var gi := MultiMeshInstance3D.new()
+	gi.multimesh = gmm
+	gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gi.name = "CespedMatas"
+	add_child(gi)
+
+	# Las del fondo del surco, una tanda por sector y colgadas del descarte de
+	# `Field`: son relleno de pisada, no se leen desde el otro lado del campo.
+	var por_sector := (Field.FILAS - 1) * 24
+	var matas := Node3D.new()
+	matas.name = "MatasSurco"
+	add_child(matas)
 	for s in Cfg.SECTORS:
 		var o := Cfg.sector_center(s) - Vector3(Cfg.SECTOR_SIZE, 0, Cfg.SECTOR_SIZE) * 0.5
+		var sm := MultiMesh.new()
+		sm.transform_format = MultiMesh.TRANSFORM_3D
+		sm.mesh = gmm.mesh
+		sm.instance_count = por_sector
+		var k := 0
 		for f in Field.FILAS - 1:
 			var z := Field.fila_z(f) + paso * 0.5
 			for j in 24:
 				var x := rng.randf_range(1.0, Cfg.SECTOR_SIZE - 1.0)
 				var sc := rng.randf_range(0.34, 0.62)
 				var bs := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.15), sc))
-				gmm.set_instance_transform(i, Transform3D(bs, o + Vector3(x, 0.01, z + rng.randf_range(-0.2, 0.2)))); i += 1
-	var gi := MultiMeshInstance3D.new()
-	gi.multimesh = gmm
-	gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	gi.name = "CespedMatas"
-	add_child(gi)
+				sm.set_instance_transform(k, Transform3D(bs, o + Vector3(x, 0.01, z + rng.randf_range(-0.2, 0.2)))); k += 1
+		var si := MultiMeshInstance3D.new()
+		si.multimesh = sm
+		si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		si.name = "Matas%02d" % s
+		si.custom_aabb = AABB(
+			Cfg.sector_center(s) - Vector3(Cfg.SECTOR_SIZE * 0.5, 0.1, Cfg.SECTOR_SIZE * 0.5),
+			Vector3(Cfg.SECTOR_SIZE, 1.0, Cfg.SECTOR_SIZE))
+		matas.add_child(si)
+		_matas_sector.append(si)
