@@ -328,7 +328,8 @@ func _sectors_near(centre: Vector3, radius: float) -> PackedInt32Array:
 
 
 ## Busca cultivos dentro del cono. Devuelve ids ordenados de cerca a lejos y
-## como maximo `limit`. Solo sectores asignados: el Departamento es estricto.
+## como maximo `limit`. Cualquier sector con cultivo en pie: se recoge por
+## donde se pise, no por orden de sectores.
 func query_cone(origin: Vector3, forward: Vector3, reach: float, cone_deg: float, limit: int) -> PackedInt32Array:
 	var found := PackedInt32Array()
 	var dists := PackedFloat32Array()
@@ -341,7 +342,7 @@ func query_cone(origin: Vector3, forward: Vector3, reach: float, cone_deg: float
 	var reach2 := reach * reach
 
 	for s in _sectors_near(origin, reach):
-		if sector_state[s] != 1:
+		if alive_count[s] == 0:
 			continue
 		var bucket: Array[PackedInt32Array] = cells[s]
 		for cell in _cells_near(s, origin, reach):

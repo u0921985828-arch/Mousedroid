@@ -130,8 +130,6 @@ func _fuerza_bruta(f: Field, origin: Vector3, fwd: Vector3, reach: float, cone_d
 	for id in Cfg.CROPS_TOTAL:
 		if f.crop_alive[id] == 0:
 			continue
-		if f.sector_state[id / Cfg.CROPS_PER_SECTOR] != 1:
-			continue
 		var d := f.crop_pos[id] - origin
 		d.y = 0.0
 		var l := d.length()
