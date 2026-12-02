@@ -400,4 +400,5 @@ func _harvest(dt: float) -> void:
 	if n > 0:
 		load_now += n
 		load_changed.emit(load_now, cap)
+		Sfx.pop()
 		picked.emit(n, origin)
