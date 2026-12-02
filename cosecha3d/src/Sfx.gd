@@ -16,6 +16,8 @@ var _pool: Array[AudioStreamPlayer] = []
 var _next := 0
 var _loop_want := 0.0
 var _loop_level := 0.0
+var _click: AudioStreamWAV
+var _seeds_snd: AudioStreamWAV
 
 
 func _ready() -> void:
@@ -23,6 +25,9 @@ func _ready() -> void:
 	_coin = _make(0.230, _voice_coin)
 	_thud = _make(0.180, _voice_thud)
 	_fanfare = _make(0.900, _voice_fanfare)
+
+	_click = _make(0.050, _voice_click)
+	_seeds_snd = _make(0.420, _voice_seeds)
 
 	_loop_player = AudioStreamPlayer.new()
 	_loop_player.stream = _make(1.000, _voice_suction, true)
@@ -107,6 +112,17 @@ func _voice_fanfare(t: float, d: float) -> float:
 	return (sin(TAU * f * lt) * 0.7 + sin(TAU * f * 2.0 * lt) * 0.22) * e * 0.48
 
 
+## Clic de boton: un tick corto y agudo.
+func _voice_click(t: float, d: float) -> float:
+	return sin(TAU * 1900.0 * t) * exp(-t / (d * 0.25)) * 0.40
+
+
+## Semillero: dos notas ascendentes, suaves.
+func _voice_seeds(t: float, d: float) -> float:
+	var f := 1568.0 if t < d * 0.5 else 2093.0
+	return (sin(TAU * f * t) * 0.6 + sin(TAU * f * 1.5 * t) * 0.2) * exp(-t / (d * 0.35)) * 0.40
+
+
 # ------------------------------------------------------------------- control ---
 
 func _process(dt: float) -> void:
@@ -117,8 +133,8 @@ func _process(dt: float) -> void:
 
 ## El bucle no se para y se arranca: se abre y se cierra en volumen. Arrancar
 ## un AudioStreamPlayer por pulsacion daba un chasquido en cada toque.
-func suction(level: float) -> void:
-	_loop_want = clampf(level, 0.0, 1.0)
+func suction(level: float, vacio := false) -> void:
+	_loop_want = clampf(level, 0.0, 1.0) * (1.0 if not vacio else 1.0)
 
 
 func _shoot(st: AudioStreamWAV, pitch := 1.0, vol_db := 0.0) -> void:
@@ -130,8 +146,9 @@ func _shoot(st: AudioStreamWAV, pitch := 1.0, vol_db := 0.0) -> void:
 	p.play()
 
 
-func pop(n := 1) -> void:
-	_shoot(_pop, randf_range(0.88, 1.18), -8.0 - maxf(0.0, (n - 1) * 1.5))
+## vacio: variante de aspiradora (tono algo mas grave). Provisional: firma que pide el codigo nuevo.
+func pop(n := 1, vacio := false) -> void:
+	_shoot(_pop, randf_range(0.88, 1.18) * (0.85 if vacio else 1.0), -8.0 - maxf(0.0, (n - 1) * 1.5))
 
 
 func coin() -> void:
@@ -144,3 +161,17 @@ func thud() -> void:
 
 func fanfare() -> void:
 	_shoot(_fanfare, 1.0, -3.0)
+
+
+func click() -> void:
+	_shoot(_click, randf_range(0.98, 1.04), -6.0)
+
+
+## Entrega en el granero: un golpe grave con clic encima; mas zanahorias, mas fuerte.
+func dump(n := 1) -> void:
+	_shoot(_thud, randf_range(0.9, 1.0), -3.0 + minf(float(n) * 0.2, 4.0))
+	_shoot(_click, randf_range(0.85, 0.95), -8.0)
+
+
+func seeds() -> void:
+	_shoot(_seeds_snd, 1.0, -5.0)

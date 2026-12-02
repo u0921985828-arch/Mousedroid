@@ -28,11 +28,13 @@ static func carton(base: Color, radius: int, accent: Color) -> StyleBoxFlat:
 
 
 ## Dibujo animado: contorno de tinta grueso y sombra dura desplazada, sin difuminar.
+## (El nombre se queda por compatibilidad; ya no es de dibujo animado.)
+## Pieza limpia: filo de 1 px y sombra suave y corta, de papel sobre la mesa.
 static func cartoon(base: Color, radius: int, ink: Color) -> StyleBoxFlat:
-	var sb := _plano(base, radius, ink, 3)
-	sb.shadow_color = Color(SOMBRA.r, SOMBRA.g, SOMBRA.b, 0.95)
-	sb.shadow_size = 1
-	sb.shadow_offset = Vector2(0, 4)
+	var sb := _plano(base, radius, ink, 1)
+	sb.shadow_color = Color(0, 0, 0, 0.16)
+	sb.shadow_size = 6
+	sb.shadow_offset = Vector2(0, 2)
 	sb.content_margin_left = 14
 	sb.content_margin_right = 14
 	sb.content_margin_top = 9
@@ -43,11 +45,11 @@ static func cartoon(base: Color, radius: int, ink: Color) -> StyleBoxFlat:
 ## Pieza con sombra difuminada (paneles y botones de madera). raised=false quita
 ## sombra y contorno: es la pieza pulsada, que se hunde.
 static func box(base: Color, radius: int, accent: Color, raised := true, shadow := true, _gloss := true, _matte := false) -> StyleBoxFlat:
-	var sb := _plano(base, radius, Color(accent.r, accent.g, accent.b, 0.6), 2)
+	var sb := _plano(base, radius, Color(accent.r, accent.g, accent.b, 0.6), 1)
 	if raised and shadow:
-		sb.shadow_color = Color(0, 0, 0, 0.36)
+		sb.shadow_color = Color(0, 0, 0, 0.14)
 		sb.shadow_size = 6
-		sb.shadow_offset = Vector2(0, 3)
+		sb.shadow_offset = Vector2(0, 2)
 	elif not raised:
 		sb.border_width_bottom = 0
 	sb.content_margin_left = 14
@@ -60,8 +62,8 @@ static func box(base: Color, radius: int, accent: Color, raised := true, shadow 
 ## Disco perfecto: circulo de tinta, relleno plano y sombra difuminada al 20 %,
 ## que cae hacia abajo y se desvanece.
 static func disco(base: Color, d: int, ink: Color) -> StyleBoxFlat:
-	var sb := _plano(base, d / 2, ink, 3)
-	sb.shadow_color = Color(SOMBRA.r, SOMBRA.g, SOMBRA.b, 0.22)
+	var sb := _plano(base, d / 2, ink, 1)
+	sb.shadow_color = Color(0, 0, 0, 0.22)
 	sb.shadow_size = 10
 	sb.shadow_offset = Vector2(0, 3)
 	return sb

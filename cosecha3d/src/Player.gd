@@ -75,7 +75,20 @@ func dump() -> int:
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		input_look += ev.relative * Cfg.LOOK_SENS_MOUSE
+		input_look += ev.relative * Cfg.LOOK_SENS_MOUSE * Settings.sens
+
+
+## Una sola respuesta a "esta recogiendo?" para dedo, teclado, raton y mando.
+## El clic izquierdo solo cuenta con el raton capturado: si no, un clic en un
+## boton de la interfaz arrancaria zanahorias por debajo.
+func harvesting() -> bool:
+	if holding:
+		return true
+	if menu_open:
+		return false
+	if Input.is_action_pressed("recolectar"):
+		return true
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
 
 func _physics_process(dt: float) -> void:
@@ -93,7 +106,7 @@ func _process(dt: float) -> void:
 	_prev_vel = velocity
 	tool_view.drag(acc)
 	var sp := Vector2(velocity.x, velocity.z).length() / Cfg.RUN_SPEED
-	tool_view.tick(dt, clampf(sp, 0, 1), holding and load_now < capacity(), is_on_floor())
+	tool_view.tick(dt, clampf(sp, 0, 1), harvesting() and load_now < capacity(), is_on_floor())
 	_camera_bob(dt, sp)
 
 
@@ -103,12 +116,14 @@ func _look(dt: float) -> void:
 	# Teclado sumado a lo que haya puesto la capa tactil.
 	var look := input_look
 	input_look = Vector2.ZERO
+	var inv := -1.0 if Settings.invert_y else 1.0
+	look.y *= inv
 	# Stick derecho: velocidad constante, en radianes por segundo.
 	if not menu_open:
 		var rs := stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
 		if rs.length_squared() > 0.0:
-			_yaw -= rs.x * 2.6 * dt
-			_pitch -= rs.y * 1.8 * dt
+			_yaw -= rs.x * 2.6 * Settings.sens * dt
+			_pitch -= rs.y * inv * 1.8 * Settings.sens * dt
 			_pitch = clampf(_pitch, -Cfg.PITCH_LIMIT, Cfg.PITCH_LIMIT)
 	if look.length_squared() > 0.0:
 		_yaw -= look.x * 0.0105
@@ -154,7 +169,7 @@ func _move(dt: float) -> void:
 	var speed: float = Cfg.RUN_SPEED if (running or Input.is_action_pressed("correr")) else Cfg.WALK_SPEED
 	# Aspirando se anda mas despacio: si no, el jugador corre por encima del
 	# cultivo sin que la herramienta llegue a cogerlo y parece que falla.
-	if holding:
+	if harvesting():
 		speed *= 0.72
 	var basis_f := -transform.basis.z
 	var basis_r := transform.basis.x
@@ -176,11 +191,26 @@ func _move(dt: float) -> void:
 
 	move_and_slide()
 
-	# El campo tiene linde: fuera no hay nada que recoger.
-	# Dentro de la valla (que esta a 3 m del linde): el jugador no la atraviesa.
+	position = confine(position)
+
+
+## La valla no tiene cuerpo fisico: se respeta aqui. Dentro del campo, medio
+## metro antes de la valla; por la portera se pasa al patio del sur, y en el
+## patio la valla vuelve a cerrar por su lado. Estatico para que la sonda y
+## las maquinas usen la misma regla.
+static func confine(p: Vector3) -> Vector3:
 	var lim := Cfg.FIELD_SIZE * 0.5 + 2.5
-	position.x = clampf(position.x, -lim, lim)
-	position.z = clampf(position.z, -lim, lim)
+	var valla := -(Cfg.FIELD_SIZE * 0.5 + 3.0)
+	if absf(p.x - Cfg.GATE_X) <= Cfg.GATE_HALF - 0.45:
+		# En la portera: solo hacia delante y hacia atras.
+		p.z = clampf(p.z, Cfg.YARD_Z1 + 0.5, lim)
+	elif p.z < valla:
+		p.x = clampf(p.x, Cfg.YARD_X0 + 0.5, Cfg.YARD_X1 - 0.5)
+		p.z = clampf(p.z, Cfg.YARD_Z1 + 0.5, valla - 0.5)
+	else:
+		p.x = clampf(p.x, -lim, lim)
+		p.z = clampf(p.z, -lim, lim)
+	return p
 
 
 func _camera_bob(dt: float, speed01: float) -> void:
@@ -204,7 +234,7 @@ func _camera_bob(dt: float, speed01: float) -> void:
 ## Cadencia acumulada: el resto fraccionario se guarda entre fotogramas, asi
 ## que 3,5 zanahorias por segundo son 3,5 de verdad y no 3 ni 4.
 func _harvest(dt: float) -> void:
-	var pressed := holding or (Input.is_action_pressed("recolectar") and not menu_open)
+	var pressed := harvesting()
 	if not pressed or field == null:
 		_acc = 0.0
 		return

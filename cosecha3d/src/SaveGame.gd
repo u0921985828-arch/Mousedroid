@@ -14,7 +14,7 @@ extends Node
 
 const PATH := "user://cosecha.sav"
 const MAGIC := 0x43335644           ## "C3VD"
-const VERSION := 32
+const VERSION := 33
 
 signal saved()
 signal loaded()
@@ -61,6 +61,11 @@ func save(st: Dictionary) -> bool:
 	var prog: PackedByteArray = st.get("prog", PackedByteArray())
 	f.store_32(prog.size())
 	f.store_buffer(prog)
+
+	# v33: maquinas, plantas de procesado y almacen del granero (4 bytes).
+	var farm: PackedByteArray = st.get("farm", PackedByteArray())
+	f.store_32(farm.size())
+	f.store_buffer(farm)
 	f.close()
 	saved.emit()
 	return true
@@ -105,6 +110,11 @@ func load_state() -> Dictionary:
 		st["prog"] = f.get_buffer(np)
 	else:
 		st["prog"] = PackedByteArray()
+	if ver >= 33:
+		var nf := f.get_32()
+		st["farm"] = f.get_buffer(nf)
+	else:
+		st["farm"] = PackedByteArray()
 	f.close()
 	loaded.emit()
 	return st

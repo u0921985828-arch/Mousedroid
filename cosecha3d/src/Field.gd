@@ -16,8 +16,24 @@ class_name Field
 signal sector_progress(sector: int, harvested: int)
 signal sector_completed(sector: int)
 
+const Build := preload("res://src/Build.gd")
 const BAR_W := 0.12
 const BAR_H := 0.03
+
+## --- surcos -----------------------------------------------------------------
+## El campo no es un sembrado al azar: esta plantado en filas, como una huerta.
+## Diez surcos por sector a lo largo de X, diez plantas en cada uno. Lo que
+## antes era una rejilla 10x10 con sacudida en los dos ejes ahora tiene la
+## sacudida casi toda en el eje del surco: la fila se lee recta de lejos y
+## desordenada de cerca, que es como se ve un cultivo de verdad. Entre surco y
+## surco queda pasillo para andar, y bajo cada fila corre un caballon de tierra.
+const FILAS := 10                  ## surcos por sector
+const POR_FILA := 10               ## plantas por surco
+const MARGEN := 1.9                ## del borde del sector al primer surco
+const CABALLON_ANCHO := 0.95
+const CABALLON_ALTO := 0.115
+const JITTER_LARGO := 0.34         ## sacudida a lo largo del surco
+const JITTER_ANCHO := 0.17         ## sacudida a lo ancho: cabe en la cresta
 
 var world_seed: int = 20261201
 
@@ -25,6 +41,8 @@ var world_seed: int = 20261201
 var crop_pos := PackedVector3Array()
 var crop_yaw := PackedFloat32Array()
 var crop_scl := PackedFloat32Array()
+var crop_sink := PackedFloat32Array()    ## cuanto se entierra: unas asoman mas
+var crop_tilt := PackedFloat32Array()    ## inclinacion respecto a la vertical
 var crop_alive := PackedByteArray()      ## 1 en pie, 0 recogido -> esto se guarda
 var crop_slot := PackedInt32Array()      ## ranura en el MultiMesh, -1 si recogido
 var crop_cell := PackedInt32Array()      ## celda local (0..63) dentro del sector
@@ -41,12 +59,15 @@ var sector_state := PackedByteArray()    ## 0 cerrado, 1 asignado, 2 completado
 
 # --- marcos: un solo MultiMesh para los 36 sectores (144 barras, 1 dibujado) -
 var frames_mm: MultiMesh
+# --- caballones: los 360 surcos del campo en un MultiMesh, un dibujado -------
+var ridges_mm: MultiMesh
 
 
 func build() -> void:
 	_alloc()
 	_generate()
 	_build_nodes()
+	_build_ridges()
 	_build_frames()
 
 
@@ -55,6 +76,8 @@ func _alloc() -> void:
 	crop_pos.resize(n)
 	crop_yaw.resize(n)
 	crop_scl.resize(n)
+	crop_sink.resize(n)
+	crop_tilt.resize(n)
 	crop_alive.resize(n)
 	crop_slot.resize(n)
 	crop_cell.resize(n)
@@ -70,33 +93,47 @@ func _alloc() -> void:
 		cells[s] = bucket
 
 
-## Coloca los 3600 cultivos. Rejilla 10x10 por sector con sacudida: reparto
-## parejo (que el juego pide, porque el sector hay que poder limpiarlo) con
-## aspecto natural. Deterministico: la misma semilla da el mismo campo, y por
-## eso el guardado no necesita las posiciones.
+## Sitio del surco `fila` dentro de un sector: su eje en Z, medido desde el
+## borde. Los surcos van parejos de borde a borde con el mismo pasillo entre
+## ellos; el reparto tiene que seguir siendo parejo porque el sector hay que
+## poder limpiarlo entero.
+static func fila_z(fila: int) -> float:
+	var paso := (Cfg.SECTOR_SIZE - MARGEN * 2.0) / float(FILAS - 1)
+	return MARGEN + fila * paso
+
+
+## Coloca los 3600 cultivos: diez surcos de diez por sector, cada planta sobre
+## la cresta de su caballon. Deterministico -- la misma semilla da el mismo
+## campo, y por eso el guardado no necesita las posiciones.
 func _generate() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = world_seed
-	var side := 10
-	var step := Cfg.SECTOR_SIZE / side
+	var paso_x := (Cfg.SECTOR_SIZE - MARGEN * 2.0) / float(POR_FILA - 1)
 	for s in Cfg.SECTORS:
 		var centre := Cfg.sector_center(s)
 		var origin := centre - Vector3(Cfg.SECTOR_SIZE, 0, Cfg.SECTOR_SIZE) * 0.5
 		for i in Cfg.CROPS_PER_SECTOR:
-			var gx := i % side
-			var gz := i / side
-			var jx := rng.randf_range(0.18, 0.82)
-			var jz := rng.randf_range(0.18, 0.82)
-			var p := origin + Vector3((gx + jx) * step, 0.0, (gz + jz) * step)
+			var fila := i / POR_FILA
+			var k := i % POR_FILA
+			var dz := rng.randf_range(-JITTER_ANCHO, JITTER_ANCHO)
+			var lx := MARGEN + k * paso_x + rng.randf_range(-JITTER_LARGO, JITTER_LARGO)
+			var lz := fila_z(fila) + dz
+			# Encima del caballon, no flotando ni enterrada en el: la altura
+			# sale de la misma curva con la que se dibuja el lomo.
+			var alto := CABALLON_ALTO * Build.lomo_alto(lx / Cfg.SECTOR_SIZE, dz / CABALLON_ANCHO)
+			var p := origin + Vector3(lx, alto, lz)
 			var id := s * Cfg.CROPS_PER_SECTOR + i
 			crop_pos[id] = p
 			crop_yaw[id] = rng.randf() * TAU
-			crop_scl[id] = rng.randf_range(0.82, 1.22)
+			crop_scl[id] = rng.randf_range(0.80, 1.26)
+			# Ni todas igual de hundidas ni todas rectas: el hombro asoma mas
+			# en unas que en otras y ninguna sale perfectamente a plomo.
+			crop_sink[id] = rng.randf_range(0.148, 0.208)
+			crop_tilt[id] = rng.randf_range(-0.17, 0.17)
 			crop_alive[id] = 1
 			# Celda local en la rejilla espacial del sector.
-			var local := p - origin
-			var cx := clampi(int(local.x / Cfg.CELL), 0, Cfg.CELLS_PER_SIDE - 1)
-			var cz := clampi(int(local.z / Cfg.CELL), 0, Cfg.CELLS_PER_SIDE - 1)
+			var cx := clampi(int(lx / Cfg.CELL), 0, Cfg.CELLS_PER_SIDE - 1)
+			var cz := clampi(int(lz / Cfg.CELL), 0, Cfg.CELLS_PER_SIDE - 1)
 			crop_cell[id] = cz * Cfg.CELLS_PER_SIDE + cx
 		alive_count[s] = Cfg.CROPS_PER_SECTOR
 	_rebuild_cells()
@@ -119,9 +156,44 @@ func _rebuild_cells() -> void:
 
 func _xform(id: int) -> Transform3D:
 	var sc: float = crop_scl[id]
-	var b := Basis(Vector3.UP, crop_yaw[id]).scaled(Vector3(sc, sc, sc))
-	# Enterrada hasta el cuello: la raiz asoma, que es lo que hay que ver.
-	return Transform3D(b, crop_pos[id] - Vector3(0, 0.178 * sc, 0))
+	# Girada, inclinada y enterrada hasta el cuello: la raiz asoma, que es lo
+	# que hay que ver. La inclinacion va sobre el eje local, asi que el yaw
+	# tambien decide hacia donde se tuerce cada una.
+	var b := Basis(Vector3.UP, crop_yaw[id]) * Basis(Vector3.RIGHT, crop_tilt[id])
+	b = b.scaled(Vector3(sc, sc, sc))
+	return Transform3D(b, crop_pos[id] - Vector3(0, crop_sink[id] * sc, 0))
+
+
+## Los 360 caballones del campo en un solo MultiMesh: un dibujado para todas
+## las filas de los 36 sectores. Van debajo de los cultivos y no colisionan;
+## son el suelo del sembrado, no un obstaculo.
+func _build_ridges() -> void:
+	ridges_mm = MultiMesh.new()
+	ridges_mm.transform_format = MultiMesh.TRANSFORM_3D
+	ridges_mm.use_colors = true
+	ridges_mm.mesh = Assets.ridge_mesh
+	ridges_mm.instance_count = Cfg.SECTORS * FILAS
+	var rng := RandomNumberGenerator.new()
+	rng.seed = world_seed ^ 0x5CA1AB1E
+	var n := 0
+	for s in Cfg.SECTORS:
+		var origin := Cfg.sector_center(s) - Vector3(Cfg.SECTOR_SIZE, 0, Cfg.SECTOR_SIZE) * 0.5
+		for fila in FILAS:
+			var p := origin + Vector3(Cfg.SECTOR_SIZE * 0.5, 0.0, fila_z(fila))
+			var b := Basis().scaled(Vector3(Cfg.SECTOR_SIZE, CABALLON_ALTO, CABALLON_ANCHO))
+			ridges_mm.set_instance_transform(n, Transform3D(b, p))
+			# Cada surco con su tono: dos filas contiguas no se ven clonadas.
+			var t := rng.randf_range(0.88, 1.08)
+			ridges_mm.set_instance_color(n, Color(t, t, t))
+			n += 1
+	var ri := MultiMeshInstance3D.new()
+	ri.multimesh = ridges_mm
+	ri.name = "Caballones"
+	ri.material_override = Assets.soil_ridge_mat
+	# Sin sombra propia: 360 lomos tumbados cosian el suelo de rayas al sol
+	# bajo y no aportaban nada que el relieve no diga ya.
+	ri.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ri)
 
 
 func _build_nodes() -> void:
@@ -292,6 +364,26 @@ func query_cone(origin: Vector3, forward: Vector3, reach: float, cone_deg: float
 	# Ordena y recorta: lo mas cercano primero, que es lo que el jugador espera.
 	_sort_by(found, dists)
 	return found.slice(0, limit)
+
+
+## Cultivos en pie de un sector asignado dentro de un rectangulo (coordenadas
+## de mundo). Es la consulta de las maquinas: su cabezal es una franja, no un
+## cono. Misma rejilla, mismo coste acotado.
+func query_rect(s: int, x0: float, x1: float, z0: float, z1: float, limit := 9999) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	if s < 0 or sector_state[s] != 1:
+		return out
+	var centre := Vector3((x0 + x1) * 0.5, 0, (z0 + z1) * 0.5)
+	var radius := maxf(x1 - x0, z1 - z0) * 0.75
+	var bucket: Array[PackedInt32Array] = cells[s]
+	for cell in _cells_near(s, centre, radius):
+		for id in bucket[cell]:
+			var p := crop_pos[id]
+			if p.x >= x0 and p.x <= x1 and p.z >= z0 and p.z <= z1:
+				out.append(id)
+				if out.size() >= limit:
+					return out
+	return out
 
 
 ## Insercion por distancia. Las listas son de unas pocas decenas como mucho,

@@ -29,6 +29,9 @@ func _aim(pos: Vector3, yaw: float, pitch: float) -> void:
 	m.player.rotation.y = yaw
 	m.player._yaw = yaw
 	m.player.cam.rotation.x = pitch
+	# Player._look reescribe la camara con _pitch en cada fisica: sin esto, la
+	# vista alta del campo salia mirando al horizonte.
+	m.player._pitch = pitch
 
 
 ## Avanza la simulacion sin esperar cuadros reales: aqui se dibuja por
@@ -41,12 +44,16 @@ func _sim(secs: float, holding := false) -> void:
 		m.player._harvest(dt)
 		m.player.tool_view.tick(dt, 0.0, holding, true)
 		m.deposit.tick(dt, m.player.position)
+		m.farm.tick(dt)
 	m.player.holding = holding
 
 
 func _go() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir_out))
 	print("\n================ COSECHA 3D · capturas ================")
+	# Las capturas juzgan el aspecto, no el rendimiento: calidad fija arriba.
+	Quality.auto = false
+	Quality.set_tier(4)
 	var s: int = m.current_sector
 	var c := Cfg.sector_center(s)
 
@@ -54,6 +61,10 @@ func _go() -> void:
 	_aim(c + Vector3(0, 0, Cfg.SECTOR_SIZE * 0.42), PI, -0.16)
 	m.hud.toast("Departamento de Superficie Agricola: sector %s asignado. Tienes un cepillo de dientes. Suerte." % Cfg.sector_name(s), 9.0)
 	await _shot("01-inicio")
+	# 1b. PC con el raton suelto: el cartel dice como volver a jugar.
+	m.hud.set_click_hint(true)
+	await _shot("01b-clic-para-jugar")
+	m.hud.set_click_hint(false)
 
 	# 2. Recolectando: huella del cono, mira encendida, zanahorias volando.
 	_aim(c + Vector3(0, 0, 3.0), PI, -0.44)
@@ -71,12 +82,22 @@ func _go() -> void:
 	await _shot("03-huecos")
 
 	# 4. Deposito con la tapa abierta y la pila dentro.
-	m.player.load_now = 0
+	# Con carga y dentro del radio de vaciado: tiene que aparecer "Vaciar".
+	m.player.load_now = 12
+	m.player.load_changed.emit(m.player.load_now, m.player.capacity())
+	m.farm.add_stock(420)
 	m.deposit.receive(320)
 	var g: Vector3 = m.deposit.global_position
-	_aim(g + Vector3(0.0, 0, -6.5), PI, -0.05)
-	_sim(1.6)
+	_aim(g + Vector3(-2.5, 0, 8.5), -0.22, -0.02)
+	_sim(2.5)
 	await _shot("04-deposito")
+	# 4b. Dentro del granero: monton de recepcion, palots, cerchas y luz.
+	m.farm.add_stock(600)
+	m.player.load_now = 0
+	m.player.load_changed.emit(0, m.player.capacity())
+	_aim(g + Vector3(1.2, 0, 1.2), 0.18, -0.16)
+	_sim(2.5)
+	await _shot("04b-granero-dentro")
 
 	# 5. La tienda abierta, con el dinero suficiente para la siguiente.
 	m.money = 2400
@@ -86,6 +107,8 @@ func _go() -> void:
 	m.hud.set_shop(true, m.money, m.player.tool_level)
 	m.hud.update_money(m.money)
 	await _shot("05-tienda")
+	m.hud._open_tab(1)
+	await _shot("05b-mejoras")
 	m.hud.set_shop(false, m.money, m.player.tool_level)
 
 	# 5b. El semillero con variedades encontradas.
@@ -105,6 +128,22 @@ func _go() -> void:
 	Settings.lefty = false
 	m.hud.apply_handed()
 
+	# 5d. Modo dedo en un movil de 6": la interfaz crece hasta medir lo que un
+	# pulgar y desaparecen las teclas dibujadas.
+	m.hud.touch_mode = true
+	m.hud.ui_k_force = 1.45
+	m.hud._apply_input_mode()
+	await _shot("12-movil")
+	m.hud.set_shop(true, m.money, m.player.tool_level)
+	await _shot("12b-movil-taller")
+	m.hud.set_shop(false, m.money, m.player.tool_level)
+	m.hud.set_options(true)
+	await _shot("12c-movil-ajustes")
+	m.hud.set_options(false)
+	m.hud.touch_mode = false
+	m.hud.ui_k_force = 0.0
+	m.hud._apply_input_mode()
+
 	# 6. Las seis herramientas en la mano, mismo encuadre.
 	for lv in Cfg.TOOLS.size():
 		m.player.set_tool(lv, false)
@@ -123,7 +162,7 @@ func _go() -> void:
 	await _shot("07-sector-completo")
 
 	# 8. Vista alta del campo: los tres colores de marco a la vez.
-	_aim(Vector3(0, 0, 54), PI, -0.50)
+	_aim(Vector3(0, 0, 54), 0.0, -0.50)
 	m.player.position.y = 26.0
 	_sim(0.3)
 	await _shot("08-campo")
@@ -135,6 +174,50 @@ func _go() -> void:
 	m.hud.update_heat(2)
 	_sim(0.3)
 	await _shot("20-parcela-vecino")
+
+	# 13. Los surcos a ras de suelo: filas, caballones y la luz rasante.
+	var c2 := Cfg.sector_center(21)
+	_aim(c2 + Vector3(-11.0, 0, -6.3), -PI * 0.5 + 0.35, -0.2)
+	_sim(0.2)
+	await _shot("13-surcos")
+
+	# 14. Maquinas y plantas: se compra todo y se deja trabajar un rato.
+	m.money = 99999
+	for i in Cfg.MAQUINAS.size():
+		m._do_machine(i)
+	for i in Cfg.PLANTAS.size():
+		m._do_planta(i)
+	m.hud.set_shop(false, m.money, m.player.tool_level)
+	for k in 40:
+		_sim(1.0)
+	var big: Node3D = m.farm.maquinas[3]
+	var fw := Vector3(-sin(big.rotation.y), 0, -cos(big.rotation.y))
+	_aim(big.position - fw * 11.0 + Vector3(fw.z, 0, -fw.x) * 7.0, atan2(fw.x, fw.z) + PI - 0.55, -0.22)
+	m.player.position.y = 1.5
+	await _shot("14-maquina-trabajando")
+	var mid: Node3D = m.farm.maquinas[1]
+	var fw2 := Vector3(-sin(mid.rotation.y), 0, -cos(mid.rotation.y))
+	_aim(mid.position + fw2 * 9.0 + Vector3(fw2.z, 0, -fw2.x) * 5.0, atan2(fw2.x, fw2.z) - 0.5, -0.2)
+	await _shot("14b-arrastrada")
+
+	# 15. El patio desde lo alto de la portera.
+	_aim(Vector3(Cfg.GATE_X + 4.0, 0, -56.0), PI + 0.12, -0.42)
+	m.player.position.y = 14.0
+	_sim(0.3)
+	await _shot("15-patio")
+	_aim(Vector3(-16.0, 0, -66.0), PI * 0.5 + 0.55, -0.2)
+	m.player.position.y = 3.0
+	await _shot("15b-plantas")
+	_aim(Vector3(6.0, 0, -80.0), -0.35, -0.18)
+	m.player.position.y = 2.2
+	await _shot("15c-zumos-deshidratadora")
+
+	# 16. La pestana Granja con maquinas y plantas en marcha.
+	m._refresh_farm()
+	m.hud.open_farm(m.money)
+	m._refresh_farm()
+	await _shot("16-taller-granja")
+	m.hud.set_shop(false, m.money, m.player.tool_level)
 
 	print("  carpeta: %s" % ProjectSettings.globalize_path(dir_out))
 	print("======================================================\n")

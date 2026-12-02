@@ -20,32 +20,56 @@ static var _svg := {
 	"arrow": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><path d='M12 32h38M36 20l14 12-14 12'/></svg>",
 	"rayo": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><path d='M36 4L16 36h14l-6 24 26-34H34Z'/></svg>",
 	"regla": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><rect x='6' y='24' width='52' height='16' rx='3'/><path d='M14 24v6M22 24v9M30 24v6M38 24v9M46 24v6' stroke-width='3'/></svg>",
-	"semilla": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><path d='M32 10C20 24 18 36 24 46c6 10 18 10 20-2 2-14-4-24-12-34Z'/><path d='M27 30c-1 4 0 8 2 10' stroke-width='3'/></svg>",
+	"semilla": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><ellipse cx='32' cy='42' rx='12' ry='16' fill='#ffffff'/><path d='M31 25C29 17 24 12 16 11c0 8 6 13 15 14Z' fill='#ffffff'/><path d='M33 25c2-8 7-13 15-14 0 8-6 13-15 14Z' fill='#ffffff'/></svg>",
 	"sello": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><circle cx='32' cy='32' r='24'/><path d='M32 17l4 9 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1Z'/></svg>",
 	"cepillo": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><rect x='28' y='8' width='8' height='34' rx='4'/><rect x='22' y='42' width='20' height='9' rx='3'/><path d='M26 51v7M32 51v7M38 51v7' stroke-width='3'/></svg>",
 	"cucharilla": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><rect x='29' y='26' width='6' height='32' rx='3'/><ellipse cx='32' cy='18' rx='13' ry='15'/></svg>",
 	"desplantador": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><rect x='29' y='40' width='6' height='18' rx='3'/><path d='M22 42h20L34 10q-2-4-4 0Z'/></svg>",
 	"horca": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><path d='M32 56V34'/><path d='M20 32h24'/><path d='M21 32v-20q0-3 3-3t3 3v20M29 32v-22q0-3 3-3t3 3v22M37 32v-20q0-3 3-3t3 3v20'/></svg>",
 	"aspirador": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><rect x='28' y='30' width='26' height='22' rx='8'/><path d='M30 34L14 52'/><circle cx='13' cy='53' r='6'/></svg>",
+	"llave": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'><path d='M41 9a13 13 0 0 0-12 17L10 45a5.6 5.6 0 0 0 8 8l19-19a13 13 0 0 0 17-12l-8 4-6-2-2-6 8-4c-1-3-3-5-5-5Z'/></svg>",
+	"raton": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><rect x='16' y='6' width='32' height='52' rx='16'/><path d='M32 6v18M16 24h32'/></svg>",
+	"campo": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><rect x='8' y='8' width='48' height='48' rx='6'/><path d='M8 32h48M32 8v48'/></svg>",
+	"granero": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M8 28L32 10l24 18v28H8Z'/><path d='M24 56V38h16v18M24 38l16 18M40 38L24 56'/></svg>",
+	"ojo": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M4 32s10-18 28-18 28 18 28 18-10 18-28 18S4 32 4 32Z'/><circle cx='32' cy='32' r='8'/></svg>",
+	"ajustes": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M10 18h26M46 18h8M10 46h8M28 46h26'/><circle cx='41' cy='18' r='5'/><circle cx='23' cy='46' r='5'/></svg>",
+	"mejora": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M32 54V12M16 28l16-16 16 16'/><path d='M14 56h36'/></svg>",
 	"lsd9": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><rect x='14' y='26' width='26' height='14' rx='5'/><rect x='38' y='28' width='16' height='7' rx='3'/><rect x='20' y='38' width='9' height='16' rx='3'/><circle cx='54' cy='31' r='4'/></svg>",
+	"tractor": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><circle cx='20' cy='44' r='11'/><circle cx='50' cy='48' r='7'/><path d='M8 40V30h26V14h14l4 16h6v12'/><path d='M34 30h18'/><path d='M31 44h12'/></svg>",
+	"gota": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><path d='M32 8C22 22 16 31 16 40a16 16 0 0 0 32 0c0-9-6-18-16-32Z'/><path d='M25 42a7 7 0 0 0 7 7'/></svg>",
+	"caja": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><path d='M10 22l22-12 22 12v22L32 56 10 44Z'/><path d='M10 22l22 12 22-12'/><path d='M32 34v22'/></svg>",
+	"vaso": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><path d='M18 14h28l-4 42H22Z'/><path d='M20 28h24'/><path d='M38 14l6-9'/></svg>",
+	"sol": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><circle cx='32' cy='32' r='10'/><path d='M32 6v8M32 50v8M6 32h8M50 32h8M13 13l6 6M45 45l6 6M13 51l6-6M45 19l6-6'/></svg>",
+	"almacen": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='#ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><path d='M8 28L32 12l24 16v26H8Z'/><path d='M22 54V38h20v16'/><path d='M22 46h20'/></svg>",
 }
 
 
 ## Trazo lineal monocromo: el blanco de origen se sustituye por el color que
 ## pide cada sitio (la misma silueta sirve para todos los tonos).
 
+## Sobremuestreo HD: los SVG se rasterizan a px * hd y la textura declara px
+## (set_size_override). El layout no cambia y en una pantalla 1080p o 4K, donde
+## el stretch amplia la interfaz, el icono baja de resolucion en vez de subir:
+## filo nitido, no borroso. La HUD lo ajusta al factor real de la ventana.
+static var hd := 2
+
+
 static func get_icon(kind: String, px: int, col := Color.WHITE) -> ImageTexture:
-	var key := "%s|%d|%d" % [kind, px, col.to_rgba32()]
+	var key := "%s|%d|%d|%d" % [kind, px, col.to_rgba32(), hd]
 	if _cache.has(key):
 		return _cache[key]
 	if _svg.has(kind):
 		var si := Image.new()
 		var src: String = _svg[kind].replace("#ffffff", "#" + col.to_html(false))
-		si.load_svg_from_string(src, float(px) / 64.0)
+		si.load_svg_from_string(src, float(px * hd) / 64.0)
 		si.convert(Image.FORMAT_RGBA8)
+		si.generate_mipmaps()
 		var st := ImageTexture.create_from_image(si)
+		st.set_size_override(Vector2i(px, px))
 		_cache[key] = st
 		return st
+	var logico := px
+	px = px * hd
 	var img := Image.create(px, px, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	var aa := 1.4 / px
@@ -84,7 +108,9 @@ static func get_icon(kind: String, px: int, col := Color.WHITE) -> ImageTexture:
 						break
 				if near:
 					out_img.set_pixel(x, y, Color(0.10, 0.09, 0.07, 0.92))
+	out_img.generate_mipmaps()
 	var t := ImageTexture.create_from_image(out_img)
+	t.set_size_override(Vector2i(logico, logico))
 	_cache[key] = t
 	return t
 

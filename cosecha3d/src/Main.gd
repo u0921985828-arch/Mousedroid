@@ -15,6 +15,8 @@ const START_SECTOR := 2          ## borde sur, centrado: el primer encargo
 var field: Field
 var player: Player
 var deposit: Deposit
+var farm: Node3D
+const FarmScript := preload("res://src/Farm.gd")
 var hud: Hud
 var sun: DirectionalLight3D
 var env: Environment
@@ -24,6 +26,7 @@ var coins: CPUParticles3D
 
 var money := 0
 const RaidScript := preload("res://src/Raid.gd")
+const Build := preload("res://src/Build.gd")
 var raid: Node3D
 var delivered := 0
 var played := 0.0
@@ -31,6 +34,7 @@ var deposit_placed := false
 var current_sector := -1
 
 var _save_t := 0.0
+var _farm_ui_t := 0.0
 var _rings: Array = []          ## ondas de sector completo en vuelo: {node, mat, t}
 var _pop_cd := 0.0
 var _cone_level := -1
@@ -65,6 +69,16 @@ func _ready() -> void:
 	add_child(deposit)
 	_place_granero()
 
+	farm = FarmScript.new()
+	farm.name = "Granja"
+	add_child(farm)
+	farm.setup(field, deposit)
+	farm.delivered.connect(func(n: int) -> void: _deliver(n, false))
+	farm.paid.connect(func(c: int) -> void:
+		money += c
+		hud.update_money(money))
+	farm.changed.connect(_refresh_farm)
+
 	_build_cone()
 	_build_particles()
 	_build_ambient()
@@ -94,6 +108,8 @@ func _ready() -> void:
 	hud.buy_tool.connect(_do_buy)
 	hud.buy_branch.connect(_do_branch)
 	hud.buy_skin.connect(_do_skin)
+	hud.buy_machine.connect(_do_machine)
+	hud.buy_planta.connect(_do_planta)
 	hud.seeds_toggled.connect(_toggle_seeds)
 	hud.options_toggled.connect(_toggle_options)
 	hud.seed_sell.connect(func(i: int) -> void:
@@ -107,7 +123,7 @@ func _ready() -> void:
 	hud.seed_fuse.connect(func(i: int) -> void:
 		var tgt := Seeds.fuse(i)
 		if tgt >= 0:
-			Sfx.pop(1)
+			Sfx.seeds()
 			hud.toast("Fundido · 1 %s" % Seeds.VARIEDADES[tgt]["name"], 2.0)
 			hud.update_seeds(Seeds.total(), Seeds.distintas(), Seeds.found))
 	Seeds.changed.connect(func() -> void: hud.update_seeds(Seeds.total(), Seeds.distintas(), Seeds.found))
@@ -146,38 +162,46 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var mat := ProceduralSkyMaterial.new()
-	mat.sky_top_color = Color(0.30, 0.56, 0.90)
-	mat.sky_horizon_color = Color(0.76, 0.87, 0.94)
-	mat.ground_bottom_color = Color(0.30, 0.26, 0.15)
-	mat.ground_horizon_color = Color(0.52, 0.48, 0.30)
-	mat.sun_angle_max = 18.0
-	mat.sun_curve = 0.12
-	mat.energy_multiplier = 1.08
+	# Cielo limpio y profundo: azul intenso arriba que se aclara de golpe en el
+	# horizonte. Sin bruma que lo lave todo (referencia: Moon Sweepers).
+	mat.sky_top_color = Color(0.15, 0.37, 0.76)
+	mat.sky_horizon_color = Color(0.70, 0.82, 0.94)
+	mat.sky_curve = 0.09
+	mat.ground_bottom_color = Color(0.22, 0.32, 0.14)
+	mat.ground_horizon_color = Color(0.52, 0.62, 0.42)
+	mat.sun_angle_max = 8.0
+	mat.sun_curve = 0.06
+	mat.energy_multiplier = 1.0
 	sky.sky_material = mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 1.0
-	env.ambient_light_energy = 0.46
+	# Mitad cielo, mitad luz neutra: la sombra sale fria pero no azul pitufo.
+	env.ambient_light_color = Color(0.93, 0.90, 0.78)
+	env.ambient_light_sky_contribution = 0.25
+	# Ambiente bajo: las sombras quedan frias y con cuerpo, no grises.
+	env.ambient_light_energy = 0.62
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.72, 0.80, 0.86)
-	env.fog_density = 0.0055
-	env.fog_sky_affect = 0.6
-	env.fog_aerial_perspective = 0.4
+	# Niebla de polvo, casi neutra: azul cielo sobre tierra marron da rosa.
+	env.fog_light_color = Color(0.74, 0.83, 0.90)
+	env.fog_density = 0.0025
+	env.fog_sky_affect = 0.15
+	env.fog_aerial_perspective = 0.05
 	# ACES da una curva mas cinematografica que el filmic plano.
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_white = 2.4
+	env.tonemap_exposure = 0.92
 	# Brillo suave (lo activa Quality en escalon alto): solo florecen las luces.
-	env.glow_intensity = 0.55
-	env.glow_bloom = 0.12
+	env.glow_intensity = 0.6
+	env.glow_bloom = 0.16
 	env.glow_strength = 1.1
-	env.glow_hdr_threshold = 0.95
+	env.glow_hdr_threshold = 0.88
 	env.glow_hdr_scale = 2.0
 	# Colores vivos y comodos (no belico): un empujon de saturacion sobre el
 	# filmic, que de por si apaga el color. Las texturas y el relieve se mantienen.
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.34
-	env.adjustment_contrast = 1.04
-	env.adjustment_brightness = 0.99
+	env.adjustment_saturation = 1.16
+	env.adjustment_contrast = 1.06
+	env.adjustment_brightness = 1.0
 
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -185,13 +209,16 @@ func _build_environment() -> void:
 
 	sun = DirectionalLight3D.new()
 	sun.rotation = Cfg.sun_rotation()
-	sun.light_energy = 1.0
-	sun.light_color = Color(1.0, 0.97, 0.90)
+	sun.light_energy = 1.1
+	sun.light_color = Color(1.0, 0.96, 0.89)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 70.0
-	sun.directional_shadow_blend_splits = false
-	sun.shadow_blur = 1.3            # sombras de borde suave, no duras de FPS
-	sun.light_specular = 0.6
+	sun.directional_shadow_blend_splits = true
+	sun.shadow_blur = 0.5           # sombras nitidas: son las que dibujan la escena
+	sun.shadow_bias = 0.03
+	sun.light_specular = 0.8
+	# La sombra deja pasar algo de luz: los valles del surco no se van a negro.
+	sun.shadow_opacity = 0.82
 	add_child(sun)
 
 
@@ -226,12 +253,13 @@ func _build_scenery() -> void:
 	var post := BoxMesh.new()
 	post.size = Vector3(0.12, 1.15, 0.12)
 	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color(0.40, 0.25, 0.13)
-	wood.roughness = 0.88
+	# Valla blanca: borde limpio de la finca contra la tierra y el cielo.
+	wood.albedo_color = Color(0.90, 0.90, 0.88)
+	wood.roughness = 0.70
 	wood.normal_enabled = true
 	wood.normal_texture = Assets.metal_mat.normal_texture
-	wood.normal_scale = 0.4
-	Assets.toon(wood)
+	wood.normal_scale = 0.15
+	Assets.acabado(wood)
 	post.material = wood
 	var step := 3.2
 	var per_side := int((Cfg.FIELD_SIZE + 6.0) / step)
@@ -251,6 +279,9 @@ func _build_scenery() -> void:
 				_: p = Vector3(half + 3.0, 0.57, d)
 			var b := Basis(Vector3.UP, rng.randf_range(-0.12, 0.12))
 			b = b.rotated(Vector3.FORWARD, rng.randf_range(-0.045, 0.045))
+			# Hueco de la portera al patio: ahi no hay postes.
+			if side == 0 and absf(d - Cfg.GATE_X) < Cfg.GATE_HALF + 0.3:
+				b = Basis().scaled(Vector3.ZERO)
 			fmm.set_instance_transform(k, Transform3D(b, p))
 			k += 1
 	var fi := MultiMeshInstance3D.new()
@@ -263,13 +294,15 @@ func _build_scenery() -> void:
 	var tmm := MultiMesh.new()
 	tmm.transform_format = MultiMesh.TRANSFORM_3D
 	tmm.mesh = tree
-	tmm.instance_count = 46
-	for i in 46:
-		var a := TAU * i / 46.0 + rng.randf_range(-0.05, 0.05)
-		var r := half + rng.randf_range(9.0, 34.0)
+	tmm.instance_count = 150
+	for i in 150:
+		var lejos := i >= 84
+		var a := (TAU * i / 84.0 if not lejos else TAU * (i - 84) / 66.0 + 0.02) + rng.randf_range(-0.04, 0.04)
+		var r := half + (rng.randf_range(8.0, 38.0) if not lejos else rng.randf_range(48.0, 85.0))
 		var p := Vector3(cos(a) * r, 0, sin(a) * r)
 		# Hueco reservado a la parcela del vecino: ningun arbol dentro.
-		if p.distance_to(Vector3(half + 9.0, 0, 0)) < 10.0:
+		var en_patio := p.x > Cfg.YARD_X0 - 4.0 and p.x < Cfg.YARD_X1 + 4.0 and p.z < -half and p.z > Cfg.YARD_Z1 - 4.0
+		if p.distance_to(Vector3(half + 9.0, 0, 0)) < 10.0 or en_patio:
 			tmm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), p))
 			continue
 		var sc := rng.randf_range(0.78, 1.45)
@@ -292,7 +325,7 @@ func _build_scenery() -> void:
 	rmat.normal_enabled = true
 	rmat.normal_texture = Assets.ground_mat.normal_texture
 	rmat.normal_scale = 0.8
-	Assets.toon(rmat)
+	Assets.acabado(rmat)
 	rock.material = rmat
 	var rmm := MultiMesh.new()
 	rmm.transform_format = MultiMesh.TRANSFORM_3D
@@ -313,16 +346,29 @@ func _build_scenery() -> void:
 	var rail_len := Cfg.FIELD_SIZE + 6.0
 	for side in 4:
 		for yy in [0.42, 0.92]:
-			var rail := BoxMesh.new()
 			var horiz := side < 2
+			var off := -half - 3.0 if side == 0 or side == 2 else half + 3.0
+			if side == 0:
+				# Linde del patio: dos tramos, uno a cada lado de la portera.
+				for tramo in [[-half - 3.0, Cfg.GATE_X - Cfg.GATE_HALF], [Cfg.GATE_X + Cfg.GATE_HALF, half + 3.0]]:
+					var r2 := BoxMesh.new()
+					r2.size = Vector3(tramo[1] - tramo[0], 0.07, 0.07)
+					r2.material = wood
+					var m2 := MeshInstance3D.new()
+					m2.mesh = r2
+					m2.position = Vector3((tramo[0] + tramo[1]) * 0.5, yy, off)
+					add_child(m2)
+				continue
+			var rail := BoxMesh.new()
 			rail.size = Vector3(rail_len, 0.07, 0.07) if horiz else Vector3(0.07, 0.07, rail_len)
 			rail.material = wood
 			var mi := MeshInstance3D.new()
 			mi.mesh = rail
-			var off := -half - 3.0 if side == 0 or side == 2 else half + 3.0
 			mi.position = Vector3(0, yy, off) if horiz else Vector3(off, yy, 0)
 			add_child(mi)
+	_build_portera(half)
 
+	_build_pradera(rng, half)
 	_build_scatter(rng, half)
 
 
@@ -384,6 +430,93 @@ func _build_scatter(rng: RandomNumberGenerator, half: float) -> void:
 	pi.multimesh = pmm
 	pi.name = "Guijarros"
 	add_child(pi)
+
+
+## Pradera alrededor de la finca: suelo verde fuera de la valla (sin pisar el
+## patio) y un cinturon de matas altas pegado a ella. Una malla y un MultiMesh.
+func _build_pradera(rng: RandomNumberGenerator, half: float) -> void:
+	var o := half + 260.0
+	var f := half + 3.25
+	var x0 := Cfg.YARD_X0
+	var x1 := Cfg.YARD_X1
+	var rects := [
+		[-o, o, f, o],                        # sur
+		[f, o, -f, f], [-o, -f, -f, f],       # este, oeste
+		[-o, x0, -o, -f], [x1, o, -o, -f],    # norte, a los lados del patio
+		[x0, x1, -o, Cfg.YARD_Z1],            # norte, detras del patio
+	]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for r: Array in rects:
+		var a := Vector3(r[0], 0.006, r[2])
+		var b := Vector3(r[1], 0.006, r[2])
+		var c := Vector3(r[1], 0.006, r[3])
+		var d := Vector3(r[0], 0.006, r[3])
+		for v: Vector3 in [a, c, b, a, d, c]:
+			st.add_vertex(v)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = Assets.meadow_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.name = "Pradera"
+	add_child(mi)
+
+	# Matas altas: densas junto a la valla y aclarando hacia fuera.
+	var grass := _grass_mesh()
+	var n := 3200
+	var gmm := MultiMesh.new()
+	gmm.transform_format = MultiMesh.TRANSFORM_3D
+	gmm.mesh = grass
+	gmm.instance_count = n
+	var vecino := Vector3(half + 9.0, 0, 0)
+	for i in n:
+		var lado := rng.randi() % 4
+		var dist := f + 0.2 + pow(rng.randf(), 1.8) * 26.0
+		var t := rng.randf_range(-half - 40.0, half + 40.0)
+		var p: Vector3
+		match lado:
+			0: p = Vector3(t, 0, dist)
+			1: p = Vector3(t, 0, -dist)
+			2: p = Vector3(dist, 0, t)
+			_: p = Vector3(-dist, 0, t)
+		var fuera := p.x > x0 - 1.0 and p.x < x1 + 1.0 and p.z < -half and p.z > Cfg.YARD_Z1 - 1.0
+		fuera = fuera or p.distance_to(vecino) < 7.5
+		var sc := 0.0 if fuera else rng.randf_range(1.0, 2.1)
+		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.35), sc))
+		gmm.set_instance_transform(i, Transform3D(b, p))
+	var gi := MultiMeshInstance3D.new()
+	gi.multimesh = gmm
+	gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gi.name = "PraderaMatas"
+	add_child(gi)
+
+	# Flores sueltas en la pradera: puntos de color sobre el verde.
+	var fmm := MultiMesh.new()
+	fmm.transform_format = MultiMesh.TRANSFORM_3D
+	fmm.use_colors = true
+	fmm.mesh = _flower_mesh()
+	fmm.instance_count = 600
+	var petals := [Color(1.0, 0.92, 0.40), Color(0.98, 0.98, 0.96), Color(0.98, 0.70, 0.30), Color(0.85, 0.72, 1.0)]
+	for i in 600:
+		var dist := f + 0.5 + pow(rng.randf(), 1.4) * 30.0
+		var t := rng.randf_range(-half - 40.0, half + 40.0)
+		var p: Vector3
+		match i % 4:
+			0: p = Vector3(t, 0.03, dist)
+			1: p = Vector3(t, 0.03, -dist)
+			2: p = Vector3(dist, 0.03, t)
+			_: p = Vector3(-dist, 0.03, t)
+		var fuera := p.x > x0 - 1.0 and p.x < x1 + 1.0 and p.z < -half and p.z > Cfg.YARD_Z1 - 1.0
+		fuera = fuera or p.distance_to(vecino) < 7.5
+		var sc := 0.0 if fuera else rng.randf_range(1.1, 1.8)
+		fmm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc), p))
+		fmm.set_instance_color(i, petals[rng.randi() % petals.size()])
+	var fi := MultiMeshInstance3D.new()
+	fi.multimesh = fmm
+	fi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fi.name = "PraderaFlores"
+	add_child(fi)
 
 
 ## Mata de hierba: tres pares de hojas cruzadas, degradado verde en vertice.
@@ -463,9 +596,9 @@ func _tree_mesh() -> ArrayMesh:
 			_tri3(st, p0, q1, p1, cl)
 	# copa: cinco lobulos facetados apilados, hechos a mano para no pagar una
 	# SphereMesh de 200 triangulos por arbol. Verde mas claro arriba (al sol).
-	for lobe in 5:
-		var c := Vector3(cos(lobe * 1.26) * 0.72, 3.6 + lobe * 0.46, sin(lobe * 1.26) * 0.72)
-		var rad := 1.58 - lobe * 0.17
+	for lobe in 7:
+		var c := Vector3(cos(lobe * 2.4) * 0.95, 3.5 + lobe * 0.38, sin(lobe * 2.4) * 0.95)
+		var rad := 1.72 - lobe * 0.13
 		var rows := 5
 		for r in rows:
 			var t0 := float(r) / rows * PI
@@ -474,7 +607,7 @@ func _tree_mesh() -> ArrayMesh:
 				var a0 := TAU * s / segs
 				var a1 := TAU * (s + 1) / segs
 				var updn := (c.y - 3.3 + cos(t0) * rad) / 3.0
-				var col := Color(0.11, 0.33, 0.08).lerp(Color(0.40, 0.70, 0.22), clampf(updn, 0.0, 1.0))
+				var col := Color(0.14, 0.38, 0.10).lerp(Color(0.44, 0.74, 0.24), clampf(updn, 0.0, 1.0))
 				_tri3(st, c + _sph(rad, t0, a0), c + _sph(rad, t1, a0), c + _sph(rad, t1, a1), col)
 				_tri3(st, c + _sph(rad, t0, a0), c + _sph(rad, t1, a1), c + _sph(rad, t0, a1), col)
 	st.generate_normals()
@@ -584,6 +717,12 @@ func _build_ambient() -> void:
 	dust_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	dust_mat.vertex_color_use_as_albedo = true
 	dust_mat.albedo_color = Color(1.0, 0.95, 0.82, 0.22)
+	# Mota redonda y que se apaga al pegarse a la camara: un quad de 5 cm a
+	# 10 cm del ojo era un cuadrado gris de 50 px en mitad del cielo.
+	dust_mat.albedo_texture = Assets.mota_tex()
+	dust_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	dust_mat.distance_fade_min_distance = 0.6
+	dust_mat.distance_fade_max_distance = 1.6
 	var dq := QuadMesh.new(); dq.size = Vector2(0.05, 0.05)
 	dust_mat.disable_receive_shadows = true
 	dq.material = dust_mat
@@ -700,8 +839,45 @@ func _on_raided(gain: int) -> void:
 
 
 func _granero_pos() -> Vector3:
-	var c := Cfg.sector_center(START_SECTOR)
-	return c + Vector3(0, 0, Cfg.SECTOR_SIZE * 0.36 + 7.0)
+	return Cfg.GRANERO_POS
+
+
+## Portera del patio: dos postes gruesos, travesano con rotulo y las dos hojas
+## abiertas contra la valla. Es lo primero que se ve del patio desde el campo.
+func _build_portera(half: float) -> void:
+	var z := -half - 3.0
+	var gx := Cfg.GATE_X
+	var gh := Cfg.GATE_HALF
+	for sx in [-1.0, 1.0]:
+		add_child(Build.mi(Build.caja(Vector3(0.32, 3.4, 0.32)), Assets.wood_warm_mat, Vector3(gx + sx * (gh + 0.2), 1.7, z)))
+		add_child(Build.mi(Build.caja(Vector3(0.4, 0.12, 0.4)), Assets.plastic_light_mat, Vector3(gx + sx * (gh + 0.2), 3.44, z)))
+		# Hoja abierta: bastidor de tubo con su diagonal, girada hacia el campo.
+		var hoja := Node3D.new()
+		hoja.position = Vector3(gx + sx * gh, 0, z)
+		hoja.rotation.y = sx * -1.35
+		add_child(hoja)
+		var w := gh - 0.1
+		for yy in [0.25, 1.15]:
+			hoja.add_child(Build.mi(Build.caja(Vector3(w, 0.07, 0.07)), Assets.plastic_mat, Vector3(-sx * w * 0.5, yy, 0)))
+		hoja.add_child(Build.mi(Build.caja(Vector3(0.07, 1.0, 0.07)), Assets.plastic_mat, Vector3(-sx * w, 0.7, 0)))
+		var diag := sqrt(w * w + 0.81)
+		hoja.add_child(Build.mi(Build.caja(Vector3(diag, 0.06, 0.06)), Assets.plastic_light_mat, Vector3(-sx * w * 0.5, 0.7, 0), Vector3(0, 0, sx * atan2(0.9, w))))
+	add_child(Build.mi(Build.caja(Vector3(gh * 2.0 + 0.9, 0.3, 0.3)), Assets.wood_warm_mat, Vector3(gx, 3.25, z)))
+	add_child(Build.mi(Build.caja(Vector3(3.4, 0.5, 0.06)), Assets.plastic_light_mat, Vector3(gx, 2.8, z + 0.18)))
+	var l := Label3D.new()
+	l.text = "PATIO DE LA GRANJA"
+	l.font = Cfg.fuente("Black")
+	l.font_size = 64
+	l.pixel_size = 0.0042
+	l.position = Vector3(gx, 2.8, z + 0.22)
+	l.double_sided = false
+	add_child(l)
+	var l2 := l.duplicate() as Label3D
+	l2.text = "CAMPO"
+	l2.position = Vector3(gx, 2.8, z - 0.22)
+	l2.rotation.y = PI
+	add_child(Build.mi(Build.caja(Vector3(1.6, 0.5, 0.06)), Assets.plastic_light_mat, Vector3(gx, 2.8, z - 0.18)))
+	add_child(l2)
 
 
 func _place_granero() -> void:
@@ -713,6 +889,7 @@ func _place_granero() -> void:
 func _new_game() -> void:
 	money = 0
 	Progreso.reset()
+	farm.reset()
 	player.tool_view.refresh_skin()
 	delivered = 0
 	played = 0.0
@@ -746,6 +923,8 @@ func _load() -> void:
 	Seeds.from_bytes(st.get("seeds", PackedByteArray()))
 	Progreso.reset()
 	Progreso.from_bytes(st.get("prog", PackedByteArray()))
+	farm.reset()
+	farm.from_bytes(st.get("farm", PackedByteArray()))
 	player.tool_view.refresh_skin()
 	_cone_level = -1
 	_place_granero()
@@ -768,6 +947,7 @@ func _save() -> void:
 		"mask": field.alive_mask(),
 		"seeds": Seeds.to_bytes(),
 		"prog": Progreso.to_bytes(),
+		"farm": farm.to_bytes(),
 	})
 
 
@@ -798,13 +978,66 @@ func _do_dump() -> void:
 	var n := player.dump()
 	if n <= 0:
 		return
+	var pay := _deliver(n, true)
+	Sfx.dump(n)
+	hud.toast("%d zanahorias · +%d monedas · semillero x%.2f" % [n, pay, Seeds.pay_mult()], 2.0)
+	_refresh_all()
+
+
+## Entrega en el granero, venga del jugador o de una maquina: se cobra a precio
+## de entrega y el genero entra en el almacen para las plantas de procesado.
+func _deliver(n: int, del_jugador: bool) -> int:
 	delivered += n
 	var pay := int(round(n * Cfg.COIN_PER_CROP * Seeds.pay_mult()))
 	money += pay
+	var sobra: int = farm.add_stock(n)
 	deposit.receive(n)
+	if not del_jugador:
+		hud.update_money(money)
+		if player.position.distance_to(deposit.global_position) < 25.0:
+			Sfx.dump(n)
+	if sobra > 0 and del_jugador:
+		hud.toast("Granero lleno · %d a granel sin procesar" % sobra, 2.4)
+	return pay
+
+
+func _refresh_farm() -> void:
+	var mq: Array[bool] = []
+	for m in farm.maquinas:
+		mq.append(m != null)
+	hud.update_farm(farm.info(), mq, farm.plantas, money)
+
+
+## Compra de maquina: en orden, una de cada nivel. Sale de la cochera sola.
+func _do_machine(i: int) -> void:
+	if not farm.can_buy_machine(i):
+		return
+	var cost := int(Cfg.MAQUINAS[i]["cost"])
+	if money < cost:
+		return
+	money -= cost
+	farm.add_machine(i)
 	Sfx.coin()
-	hud.toast("%d zanahorias · +%d monedas · semillero x%.2f" % [n, pay, Seeds.pay_mult()], 2.0)
+	hud.toast("%s en la cochera · sale sola al sector libre mas cercano" % Cfg.MAQUINAS[i]["name"], 3.0)
 	_refresh_all()
+	_refresh_farm()
+	_save()
+
+
+## Compra de planta de procesado: en orden. Se levanta en su parcela del patio.
+func _do_planta(i: int) -> void:
+	if not farm.can_buy_plant(i):
+		return
+	var cost := int(Cfg.PLANTAS[i]["cost"])
+	if money < cost:
+		return
+	money -= cost
+	farm.add_plant(i)
+	Sfx.coin()
+	hud.toast("%s construida · +%.1f por zanahoria procesada" % [Cfg.PLANTAS[i]["name"], Cfg.PLANTAS[i]["extra"]], 3.0)
+	_refresh_all()
+	_refresh_farm()
+	_save()
 
 
 func _toggle_shop() -> void:
@@ -876,9 +1109,15 @@ func _on_picked(n: int, _where: Vector3) -> void:
 	hud.flash_reticle()
 	# Un pop por ventana de 75 ms: a 26 zanahorias/s sonaba a ametralladora.
 	if _pop_cd <= 0.0:
-		Sfx.pop(n)
+		Sfx.pop(n, _is_vacuum())
 		_pop_cd = 0.075
 	Seeds.drop(n)
+
+
+## Aspirador de huerta y Recolector LSD-9 aspiran; el resto se usa a mano.
+## Cambia todo el caracter del sonido de recogida.
+func _is_vacuum() -> bool:
+	return player.tool_level >= 4
 
 
 func _on_load_changed(now: int, cap: int) -> void:
@@ -998,26 +1237,34 @@ func _process(dt: float) -> void:
 
 	# Entrada tactil -> jugador.
 	player.input_move = hud.move_vec
+	player.running = hud.move_run
 	player.input_look += hud.consume_look()
 	player.menu_open = hud.shop_visible() or hud.seeds_visible() or hud.options_visible()
 
 	deposit.tick(dt, player.position)
+	farm.tick(dt)
 	_tick_rings(dt)
+	_farm_ui_t -= dt
+	if _farm_ui_t <= 0.0:
+		_farm_ui_t = 0.25
+		if hud.farm_visible():
+			_refresh_farm()
 
 	# Huella del cono a los pies, girada con la camara.
 	var fwd := -player.cam.global_transform.basis.z
 	cone_mi.global_position = Vector3(player.position.x, 0.02, player.position.z)
 	cone_mi.rotation.y = atan2(-fwd.x, -fwd.z)
 
-	var using := player.holding or (Input.is_action_pressed("recolectar") and not player.menu_open)
+	var using := player.harvesting()
 	raid.tick(dt, player.position, using and not player.menu_open)
 	var active := using and player.load_now < player.capacity()
-	Sfx.suction(1.0 if active else 0.0)
+	Sfx.suction(1.0 if active else 0.0, _is_vacuum())
 	puff.emitting = active
 	if active:
 		var reach: float = Progreso.stat(player.tool_level, "range") * 0.55
 		puff.global_position = player.position + Vector3(fwd.x, 0, fwd.z).normalized() * reach + Vector3(0, 0.06, 0)
 
+	_tick_mouse()
 	hud.set_can_dump(deposit.near(player.position), true, player.load_now)
 	hud.update_field(field.field_percent())
 	_pick_current_sector()
@@ -1033,7 +1280,41 @@ func _process(dt: float) -> void:
 		_save()
 
 
+# --------------------------------------------------------------- raton ---
+
+## Raton capturado = mirar como en cualquier juego de PC. Se suelta al abrir un
+## menu (para poder pulsar sus botones) y vuelve solo al cerrarlo si estaba
+## capturado antes. Al perder el foco se suelta y no vuelve hasta otro clic.
+var _resume_capture := false
+var _focused := true
+
+
+func _mouse_captured() -> bool:
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+
+func _tick_mouse() -> void:
+	if _shots or _probe or DisplayServer.get_name() == "headless":
+		return
+	var menu := player.menu_open
+	if hud.touch_mode or not _focused:
+		if _mouse_captured():
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_resume_capture = false
+	elif menu and _mouse_captured():
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_resume_capture = true
+	elif not menu and _resume_capture:
+		_resume_capture = false
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	hud.set_click_hint(not hud.touch_mode and not menu and not _mouse_captured())
+
+
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_focused = false
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_focused = true
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		if field != null:
 			_save()
@@ -1042,6 +1323,13 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(ev: InputEvent) -> void:
+	# Clic sobre el campo con el raton suelto: lo captura. Ese clic no recoge
+	# (Player.harvesting mira el boton solo con el raton ya capturado y el
+	# boton se sigue manteniendo, asi que en la practica recoge al instante).
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT 			and ev.device != InputEvent.DEVICE_ID_EMULATION and not hud.touch_mode 			and not player.menu_open and not _mouse_captured():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		get_viewport().set_input_as_handled()
+		return
 	if ev.is_action_pressed("pausa") or ev.is_action_pressed("ui_cancel"):
 		_back()
 		get_viewport().set_input_as_handled()

@@ -10,7 +10,7 @@ const GRID := 6                       ## sectores por lado -> 36 sectores
 const SECTORS := GRID * GRID
 ## Posicion del sol: unica fuente. Luz, sombras y el disco del cielo salen de aqui,
 ## asi que cada sombra cae en la direccion opuesta al sol.
-const SUN_PITCH := -47.0               ## grados: altura del sol (negativo = mirando abajo)
+const SUN_PITCH := -31.0               ## grados: altura del sol (negativo = mirando abajo)
 const SUN_YAW := -38.0                 ## grados: acimut del sol alrededor de la finca
 static func sun_rotation() -> Vector3:
 	return Vector3(deg_to_rad(SUN_PITCH), deg_to_rad(SUN_YAW), 0.0)
@@ -58,6 +58,51 @@ const PITCH_LIMIT := 1.35
 
 # --- Deposito ---------------------------------------------------------------
 const DUMP_RADIUS := 6.0              ## distancia a la que se vacia en el granero
+
+# --- Patio de la granja -----------------------------------------------------
+## El granero, las plantas de procesado y la cochera viven en un patio fuera
+## de la valla, al sur. Se entra por una portera en la linde: el campo queda
+## para cultivar y el patio para trabajar lo cosechado.
+const GATE_X := -10.0                  ## eje de la portera
+const GATE_HALF := 4.6                 ## media luz: pasa la cosechadora de 4 filas
+const YARD_X0 := -52.0
+const YARD_X1 := 34.0
+const YARD_Z1 := -102.0                ## fondo del patio (la valla esta en -63)
+const GRANERO_POS := Vector3(-10.0, 0.0, -76.0)
+const ALMACEN := 1200                  ## zanahorias que caben en el granero
+
+## Maquinas de recoleccion. Se compran en orden, una de cada. Trabajan solas:
+## eligen un sector asignado, lo recorren surco a surco y descargan en el
+## granero. filas = surcos que cubre de una pasada; vel en m/s; tolva = carga.
+const MAQUINAS := [
+	{ "name": "Arrancadora de una fila", "cost": 900,   "filas": 1, "vel": 1.5, "tolva": 60 },
+	{ "name": "Cosechadora arrastrada",  "cost": 2600,  "filas": 2, "vel": 2.0, "tolva": 180 },
+	{ "name": "Autopropulsada 3 filas",  "cost": 6500,  "filas": 3, "vel": 2.6, "tolva": 480 },
+	{ "name": "Cosechadora autonoma",    "cost": 14000, "filas": 4, "vel": 3.3, "tolva": 1200 },
+]
+
+## Plantas de procesado. Toman zanahorias del granero a su ritmo (ud/s) y
+## pagan `extra` monedas mas por cada una, encima de lo cobrado al entregar.
+const PLANTAS := [
+	{ "name": "Lavadero",         "cost": 1200,  "extra": 1.0, "ritmo": 2.0, "icon": "gota" },
+	{ "name": "Envasadora",       "cost": 3200,  "extra": 2.0, "ritmo": 3.0, "icon": "caja" },
+	{ "name": "Planta de zumos",  "cost": 8000,  "extra": 3.5, "ritmo": 4.0, "icon": "vaso" },
+	{ "name": "Deshidratadora",   "cost": 18000, "extra": 5.5, "ritmo": 5.0, "icon": "sol" },
+]
+## Sin plantas, el mayorista se lleva lo almacenado a granel (ya cobrado).
+const GRANEL_RITMO := 3.0
+## Parcelas de las plantas en el patio (centro de la solera) y su giro.
+const PARCELAS := [
+	Vector3(-29.0, 0.0, -72.0),
+	Vector3(-29.0, 0.0, -90.0),
+	Vector3(9.0, 0.0, -92.0),
+	Vector3(24.0, 0.0, -92.0),
+]
+
+
+## Dentro del patio (sin contar la portera).
+static func in_yard(p: Vector3) -> bool:
+	return p.x >= YARD_X0 and p.x <= YARD_X1 and p.z <= -(FIELD_SIZE * 0.5 + 3.0) and p.z >= YARD_Z1
 
 # --- Nombres de sector ------------------------------------------------------
 const ROW_NAMES := ["Norte", "Alto", "Medio", "Bajo", "Sur", "Linde"]
@@ -131,23 +176,37 @@ static func fmt_num(n: int) -> String:
 
 
 func fuente_ancha() -> Font:
-	if not _fuentes.has("Ancha"):
-		var f := FontFile.new()
-		f.load_dynamic_font("res://fonts/Allo-Regular.otf")
-		_fuentes["Ancha"] = f
-	return _fuentes["Ancha"]
+	return fuente("Regular")
 
 
-## Separacion extra entre letras, en pixeles de fuente.
-const LETRA_EXTRA := 1
+## Tipografia de la interfaz: la sans del sistema en pesos REALES (Segoe UI
+## en Windows, Roboto en Android, SF en Mac). Engrosar una cara por codigo
+## emborrona los filos; un peso de verdad sale nitido a cualquier escala.
+## Si el sistema no tiene ninguna, cae en la integrada del motor.
+const PESOS := {"Regular": 400, "Medium": 500, "Bold": 600, "Black": 700}
+const FAMILIAS := ["Inter", "Segoe UI Variable Text", "Segoe UI", "Roboto",
+	"SF Pro Text", "Helvetica Neue", "Noto Sans", "Arial"]
+var _sans: Font
 
 func fuente(peso: String) -> Font:
 	if not _fuentes.has(peso):
-		var base := FontFile.new()
-		base.load_dynamic_font("res://fonts/Organize-%s.ttf" % peso)
+		if _sans == null:
+			_sans = ThemeDB.get_default_theme().default_font
+			if _sans == null:
+				_sans = ThemeDB.fallback_font
+		var sf := SystemFont.new()
+		sf.font_names = PackedStringArray(FAMILIAS)
+		sf.font_weight = int(PESOS.get(peso, 400))
+		sf.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+		sf.hinting = TextServer.HINTING_LIGHT
+		sf.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+		sf.allow_system_fallback = true
+		sf.fallbacks = [_sans]
+		# Cifras de ancho fijo: un contador que cambia no baila.
 		var f := FontVariation.new()
-		f.base_font = base
-		f.spacing_glyph = LETRA_EXTRA
+		f.base_font = sf
+		var ts := TextServerManager.get_primary_interface()
+		f.opentype_features = {ts.name_to_tag("tnum"): 1}
 		_fuentes[peso] = f
 	return _fuentes[peso]
 
@@ -183,10 +242,8 @@ func _setup_input() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = code
 			InputMap.action_add_event(action, ev)
-	# Clic izquierdo tambien recolecta.
-	var mb := InputEventMouseButton.new()
-	mb.button_index = MOUSE_BUTTON_LEFT
-	InputMap.action_add_event("recolectar", mb)
+	# El clic izquierdo NO va en el mapa: solo recoge con el raton capturado
+	# (lo decide Player.harvesting), o un clic en la interfaz recogeria.
 	# Mando: A y gatillo derecho recogen, X vacia, Y mejoras, Start pausa.
 	# B (ui_cancel de Godot) cierra lo abierto. Los sticks se leen en Player.
 	var pad := {
@@ -194,6 +251,7 @@ func _setup_input() -> void:
 		"vaciar": [JOY_BUTTON_X],
 		"tienda": [JOY_BUTTON_Y],
 		"pausa": [JOY_BUTTON_START, JOY_BUTTON_B],
+		"correr": [JOY_BUTTON_LEFT_STICK],
 	}
 	for action: String in pad:
 		for btn: int in pad[action]:

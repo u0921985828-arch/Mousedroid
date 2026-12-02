@@ -93,7 +93,7 @@ func apply() -> void:
 			else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	if _env:
 		_env.fog_enabled = tier >= 1
-		_env.fog_density = [0.0, 0.020, 0.014, 0.010, 0.008][tier]
+		_env.fog_density = [0.0, 0.0060, 0.0042, 0.0032, 0.0025][tier]
 		_env.ssao_enabled = false
 		_env.glow_enabled = tier >= 3
 

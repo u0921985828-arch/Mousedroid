@@ -5,8 +5,9 @@ signal changed()
 var sens := 1.0            ## multiplicador de sensibilidad de mirada
 var colorblind := false    ## paleta de rarezas apta para daltonicos
 var lefty := false         ## controles para zurdos (mano de movimiento a la derecha)
-var text_scale := 1.0      ## 1.0, 1.25 o 1.5; se aplica al arrancar
+var text_scale := 1.0      ## 1.0, 1.25 o 1.5: escala de toda la interfaz, en vivo
 var reduce_motion := false ## sin bob de camara ni balanceo de la herramienta
+var invert_y := false      ## mirada vertical invertida (raton, dedo y mando)
 const PATH := "user://ajustes.dat"
 
 func _ready() -> void:
@@ -26,6 +27,8 @@ func load_s() -> void:
 		text_scale = clampf(f.get_float(), 1.0, 1.5)
 	if f.get_position() < f.get_length():
 		reduce_motion = f.get_8() == 1
+	if f.get_position() < f.get_length():
+		invert_y = f.get_8() == 1
 	f.close()
 
 func save_s() -> void:
@@ -33,7 +36,7 @@ func save_s() -> void:
 	if f == null:
 		return
 	f.store_float(sens); f.store_8(int(colorblind)); f.store_8(int(lefty))
-	f.store_float(text_scale); f.store_8(int(reduce_motion))
+	f.store_float(text_scale); f.store_8(int(reduce_motion)); f.store_8(int(invert_y))
 	f.close()
 
 func apply() -> void:

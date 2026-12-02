@@ -40,7 +40,9 @@ func _go() -> void:
 	await _recoleccion()
 	_guardado()
 	_progreso()
+	_granja()
 	_render()
+	await _controles()
 	print("----------------------------------------------------------")
 	print("  %d comprobaciones, %d fallos" % [checks, fails])
 	print("==========================================================\n")
@@ -282,6 +284,7 @@ func _recoleccion() -> void:
 	m.deposit_placed = true
 	m.deposit.position = p.position
 	m._do_dump()
+	m._place_granero()
 	_ok("vaciar deja la carga a cero", p.load_now == 0)
 	var pay: int = m.money - money_before
 	_ok("pago por zanahoria con el bonus del semillero", before > 0 and absf(pay - before * Cfg.COIN_PER_CROP * Seeds.pay_mult()) <= 1.0,
@@ -380,6 +383,88 @@ func _progreso() -> void:
 	Progreso.reset()
 
 
+# --------------------------------------------------------------------- granja ---
+
+func _granja() -> void:
+	print("\n-- surcos, patio, maquinas y procesado")
+	var f: Field = m.field
+	var fuera := 0
+	for id in Cfg.CROPS_TOTAL:
+		var s := id / Cfg.CROPS_PER_SECTOR
+		var fila := (id % Cfg.CROPS_PER_SECTOR) / Field.POR_FILA
+		var z0 := Cfg.sector_center(s).z - Cfg.SECTOR_SIZE * 0.5
+		if absf(f.crop_pos[id].z - (z0 + Field.fila_z(fila))) > Field.JITTER_ANCHO + 0.001:
+			fuera += 1
+	_ok("cada zanahoria sobre la cresta de su surco", fuera == 0, "%d fuera" % fuera)
+	_ok("un caballon por surco (360, un dibujado)", f.ridges_mm.instance_count == Cfg.SECTORS * Field.FILAS)
+	_ok("la valla frena fuera de la portera", Player.confine(Vector3(30, 0, -62.6)).z >= -62.5)
+	_ok("por la portera se pasa al patio", Player.confine(Vector3(Cfg.GATE_X, 0, -80)).z == -80.0)
+	_ok("el granero esta en el patio", Cfg.in_yard(m.deposit.global_position + Vector3(0, 0, -1)))
+
+	var farm: Node = m.farm
+	var money0: int = m.money
+	farm.reset()
+	# Sectores con cultivo asignados: los vecinos del que cerro la prueba anterior.
+	var libres := 0
+	for s in Cfg.SECTORS:
+		if f.sector_state[s] == 1 and f.alive_count[s] > 0:
+			libres += 1
+	_ok("hay sectores para las maquinas", libres > 0, "%d" % libres)
+	var entregas := [0]
+	var on_del := func(n: int) -> void: entregas[0] += n
+	farm.delivered.connect(on_del)
+	farm.add_machine(0)
+	_ok("la arrancadora sale de la cochera", farm.machine_owned(0))
+	var en_pie0 := 0
+	for s in Cfg.SECTORS:
+		en_pie0 += f.alive_count[s]
+	var dt := 1.0 / 30.0
+	var secs := 0.0
+	while secs < 900.0 and entregas[0] == 0:
+		farm.tick(dt)
+		secs += dt
+	var en_pie1 := 0
+	for s in Cfg.SECTORS:
+		en_pie1 += f.alive_count[s]
+	_num("arrancadora: primera descarga", "%.0f s de juego, %d zanahorias" % [secs, entregas[0]])
+	_ok("la maquina arranca del campo", en_pie1 < en_pie0, "%d arrancadas" % (en_pie0 - en_pie1))
+	_ok("la maquina descarga en el granero", entregas[0] > 0 and entregas[0] <= int(Cfg.MAQUINAS[0]["tolva"]))
+	var mq: Node3D = farm.maquinas[0]
+	_ok("la maquina vuelve por la portera (dentro de los limites)", Player.confine(mq.position).distance_to(mq.position) < 0.6)
+	for i in range(1, Cfg.MAQUINAS.size()):
+		farm.add_machine(i)
+	for k in 60:
+		farm.tick(dt)
+	_ok("los cuatro modelos se construyen y trabajan", farm.maquinas.all(func(x: Variant) -> bool: return x != null))
+	farm.delivered.disconnect(on_del)
+
+	# Procesado: con el lavadero, el almacen baja y se cobra el extra.
+	farm.reset()
+	farm.add_plant(0, false)
+	farm.add_stock(200)
+	var pagado := [0]
+	var on_pay := func(c: int) -> void: pagado[0] += c
+	farm.paid.connect(on_pay)
+	for k in 300:
+		farm.tick(dt)
+	var hecho: int = 200 - farm.stock
+	_ok("el lavadero procesa a su ritmo", absi(hecho - 20) <= 2, "%d en 10 s" % hecho)
+	_ok("procesar paga el extra", pagado[0] >= int(hecho * float(Cfg.PLANTAS[0]["extra"])) - 2, "+%d" % pagado[0])
+	farm.paid.disconnect(on_pay)
+	_ok("el almacen tiene tope", farm.add_stock(5000) > 0 and farm.stock == Cfg.ALMACEN)
+	farm.add_machine(1)
+	var bytes: PackedByteArray = farm.to_bytes()
+	m._save()
+	var st := SaveGame.load_state()
+	_ok("la granja entra en el guardado", st.get("farm", PackedByteArray()) == bytes)
+	_ok("el guardado sigue por debajo de 1 KB", SaveGame.size_bytes() < 1024, "%d" % SaveGame.size_bytes())
+	farm.reset()
+	farm.from_bytes(bytes)
+	_ok("la granja se relee", farm.machine_owned(1) and farm.plant_owned(0) and farm.stock == Cfg.ALMACEN)
+	farm.reset()
+	m.money = money0
+
+
 # ------------------------------------------------------------------- guardado ---
 
 func _guardado() -> void:
@@ -433,9 +518,10 @@ func _render() -> void:
 	_num("escalon de calidad", "%s (%.2fx resolucion)" % [Quality.tier_name(), get_viewport().scaling_3d_scale])
 	_num("triangulos de una zanahoria", "%d" % _tris(Assets.carrot_mesh))
 	_num("relieve: normal del suelo", "%s" % ("mapa de ruido real" if Assets.ground_mat.normal_texture != null else "PLANO"))
-	_ok("el suelo sin normal map (plano, de dibujo)", Assets.ground_mat.normal_texture == null or not Assets.ground_mat.normal_enabled)
-	_ok("el suelo esta en dibujo animado (sombreado en escalones)", Assets.ground_mat.diffuse_mode == BaseMaterial3D.DIFFUSE_TOON)
-	_ok("las herramientas tienen contorno de tinta", Assets.metal_mat.next_pass != null)
+	_ok("el suelo tiene relieve fino (normal map)", Assets.ground_mat.normal_enabled and Assets.ground_mat.normal_texture != null)
+	_ok("acabado limpio: sin sombreado en escalones", Assets.ground_mat.diffuse_mode != BaseMaterial3D.DIFFUSE_TOON and Assets.metal_mat.diffuse_mode != BaseMaterial3D.DIFFUSE_TOON)
+	_ok("acabado limpio: sin contorno de tinta", Assets.metal_mat.next_pass == null and Assets.plastic_mat.next_pass == null)
+	_ok("sombras nitidas del sol", m.sun.shadow_blur <= 0.5)
 	_ok("el sol sale de Cfg (una sola fuente)", m.sun.rotation.is_equal_approx(Cfg.sun_rotation()))
 	_ok("robo: botin 60 sin vigilancia, 24 con 5, minimo 10", RaidScript.payout(0) == 60 and RaidScript.payout(5) == 24 and RaidScript.payout(99) == 24)
 	_ok("robo: la parcela esta al alcance del borde de la finca", RaidScript.near(Vector3(Cfg.FIELD_SIZE * 0.5 + 2.0, 0, 0), m.raid.global_position))
@@ -448,3 +534,107 @@ func _tris(mesh: Mesh) -> int:
 	for s in mesh.get_surface_count():
 		n += mesh.surface_get_array_len(s) / 3
 	return n
+
+
+# ----------------------------------------------------------------- controles ---
+
+func _frames(n := 2) -> void:
+	for i in n:
+		await get_tree().physics_frame
+		await get_tree().process_frame
+
+
+## En headless Input.parse_input_event no llega a la ventana, asi que los
+## dedos entran por push_input y el eco de raton del dedo 0 se fabrica igual
+## que lo hace Godot (device = DEVICE_ID_EMULATION). Es justo ese eco el que
+## antes movia y giraba dos veces.
+func _push(e: InputEvent) -> void:
+	get_viewport().push_input(e, true)
+
+
+func _touch(idx: int, pos: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = idx; e.position = pos; e.pressed = down
+	_push(e)
+	if idx == 0:
+		var mb := InputEventMouseButton.new()
+		mb.device = InputEvent.DEVICE_ID_EMULATION
+		mb.button_index = MOUSE_BUTTON_LEFT
+		mb.pressed = down
+		mb.position = pos; mb.global_position = pos
+		mb.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		_push(mb)
+
+
+func _drag(idx: int, pos: Vector2, rel: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = idx; e.position = pos; e.relative = rel
+	_push(e)
+	if idx == 0:
+		var mm := InputEventMouseMotion.new()
+		mm.device = InputEvent.DEVICE_ID_EMULATION
+		mm.position = pos; mm.global_position = pos; mm.relative = rel
+		mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+		_push(mm)
+
+
+## Dedos simulados por el mismo camino que los de verdad (viewport y GUI).
+func _controles() -> void:
+	print("\n-- controles")
+	var h: Hud = m.hud
+	var p: Player = m.player
+	h._close_panel()
+	h.touch_mode = false
+	h._apply_input_mode()
+	await _frames()
+	var off := h.global_position
+	var joy := off + Vector2(h.size.x * 0.20, h.size.y * 0.55)
+	var harv := h._btn_harvest.get_global_rect().get_center()
+
+	# Pulgar izquierdo en el joystick (dedo 0, el que Godot copia como raton).
+	# Empieza en modo raton: el MISMO primer toque tiene que despertar el modo
+	# dedo y ademas llegar al joystick (no hace falta tocar dos veces).
+	_touch(0, joy, true)
+	await _frames()
+	_ok("el primer toque pasa a modo dedo y ya agarra el joystick", h.touch_mode and h._joy_touch == 0)
+	_drag(0, joy + Vector2(60, 0), Vector2(60, 0))
+	await _frames()
+	_ok("joystick: 60 px a la derecha anda a la derecha", h.move_vec.x > 0.6 and absf(h.move_vec.y) < 0.05, "%s" % h.move_vec)
+	_ok("joystick dentro del aro: anda, no corre", not h.move_run)
+	# Pulgar derecho en Recoger con el izquierdo ya puesto (dedo 1: sin eco de raton).
+	_touch(1, harv, true)
+	await _frames()
+	_ok("multitactil: recoger con el segundo dedo mientras se anda", h.harvesting and p.harvesting())
+	_drag(0, joy + Vector2(125, 0), Vector2(65, 0))
+	await _frames()
+	_ok("joystick mas alla del aro: corre", h.move_run and p.running)
+	_touch(1, harv, false)
+	await _frames()
+	_ok("soltar el segundo dedo deja de recoger", not h.harvesting and not p.harvesting())
+	_touch(0, joy + Vector2(125, 0), false)
+	await _frames()
+	_ok("soltar el joystick para y deja de correr", h.move_vec == Vector2.ZERO and not h.move_run)
+
+	# Mirada: 20 px de arrastre tienen que girar UNA vez (antes el eco sumaba otra).
+	var look := off + Vector2(h.size.x * 0.75, h.size.y * 0.35)
+	_touch(0, look, true)
+	await _frames()
+	var y0 := p._yaw
+	_drag(0, look + Vector2(20, 0), Vector2(20, 0))
+	await _frames(3)
+	var want := -20.0 * Cfg.LOOK_SENS_TOUCH * Settings.sens * 0.0105
+	_ok("mirar con el dedo gira una sola vez", absf((p._yaw - y0) - want) < 1e-4, "giro %.5f, esperado %.5f" % [p._yaw - y0, want])
+	_touch(0, look + Vector2(20, 0), false)
+	await _frames()
+
+	# Una tecla devuelve el modo raton: las zonas de dedo dejan pasar el clic.
+	var k := InputEventKey.new()
+	k.physical_keycode = KEY_W; k.keycode = KEY_W; k.pressed = true
+	_push(k)
+	await _frames()
+	_ok("una tecla vuelve a teclado y raton", not h.touch_mode and h._look_zone.mouse_filter == Control.MOUSE_FILTER_IGNORE)
+	k = k.duplicate(); k.pressed = false
+	_push(k)
+	await _frames()
+	_ok("el clic izquierdo ya no es una accion (solo con raton capturado)",
+		not InputMap.action_get_events("recolectar").any(func(e: InputEvent) -> bool: return e is InputEventMouseButton))

@@ -112,6 +112,10 @@ func _build_pollen(k: float) -> void:
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	m.albedo_color = Color(1.0, 0.9, 0.55, 0.55)
+	m.albedo_texture = Assets.mota_tex()   # redondo, no cuadrado
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	m.distance_fade_min_distance = 0.6
+	m.distance_fade_max_distance = 1.6
 	var q := QuadMesh.new()
 	q.size = Vector2(0.035, 0.035)
 	q.material = m
@@ -142,6 +146,10 @@ func _build_leaves(k: float) -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.albedo_color = Color(0.56, 0.72, 0.30)
+	# Pegada a la camara, una hoja tapaba media pantalla: se disuelve antes.
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	m.distance_fade_min_distance = 0.8
+	m.distance_fade_max_distance = 1.8
 	var q := QuadMesh.new()
 	q.size = Vector2(0.16, 0.09)
 	q.material = m

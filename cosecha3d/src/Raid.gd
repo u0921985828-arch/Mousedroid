@@ -70,9 +70,9 @@ func _set_visible(on: bool) -> void:
 func _build() -> void:
 	# Tierra removida, mas oscura que el campo: se nota de lejos que es ajena.
 	var soil := StandardMaterial3D.new()
-	soil.albedo_color = Color(0.20, 0.13, 0.07)
+	soil.albedo_color = Color(0.21, 0.15, 0.08)
 	soil.roughness = 1.0
-	Assets.toon(soil, 0.0)
+	Assets.acabado(soil)
 	var soil_mi := MeshInstance3D.new()
 	var sm := BoxMesh.new()
 	sm.size = Vector3(8.0, 0.06, 8.0)
@@ -85,7 +85,7 @@ func _build() -> void:
 	var fence := StandardMaterial3D.new()
 	fence.albedo_color = Color(0.52, 0.26, 0.18)
 	fence.roughness = 0.9
-	Assets.toon(fence)
+	Assets.acabado(fence)
 	var post := BoxMesh.new()
 	post.size = Vector3(0.14, 1.0, 0.14)
 	var rail := BoxMesh.new()
