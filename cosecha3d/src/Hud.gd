@@ -99,6 +99,8 @@ const RUN_OUT := 1.35           ## hasta donde se aleja el dedo antes de arrastr
 enum Tab { HERRAMIENTAS, MEJORAS, CONEJO, GRANJA, SEMILLERO, AJUSTES }
 const TAB_NOMBRES := ["Herramientas", "Mejoras", "Conejo", "Granja", "Semillero", "Ajustes"]
 const TAB_ICONOS := ["llave", "mejora", "conejo", "tractor", "semilla", "ajustes"]
+## Pestanas del Taller. Ajustes del juego va aparte, con su engranaje.
+const N_TALLER := 5
 const PersonajeScript := preload("res://src/Personaje.gd")
 
 ## Modo dedo (true) o teclado/raton/mando (false). Ver cabecera.
@@ -155,6 +157,9 @@ var _shop_coins: Label
 var _shop_seeds: Label
 var _tab_btns: Array[Button] = []
 var _tab_pages: Array[ScrollContainer] = []
+var _rail: Control
+var _btn_ajustes: Button
+var _btn_volver: Button
 var _tab: int = Tab.HERRAMIENTAS
 var _money_v := 0
 var _level_v := 0
@@ -988,6 +993,19 @@ func _build_panel() -> void:
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(sp)
+	_btn_volver = _btn("‹ Taller", "ghost", "", 32)
+	_btn_volver.name = "VolverTaller"
+	_btn_volver.visible = false
+	_btn_volver.pressed.connect(func() -> void: _open_tab(Tab.HERRAMIENTAS))
+	head.add_child(_btn_volver)
+	_btn_ajustes = _btn("", "ghost", "ajustes", 32)
+	_btn_ajustes.name = "Ajustes"
+	_tsize(_btn_ajustes, Vector2(32, 32), Vector2(48, 48))
+	_btn_ajustes.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_btn_ajustes.icon = Icons.get_icon("ajustes", 20, INK_2)
+	_btn_ajustes.tooltip_text = "Ajustes del juego"
+	_btn_ajustes.pressed.connect(func() -> void: _open_tab(Tab.AJUSTES))
+	head.add_child(_btn_ajustes)
 	var close := _btn("", "ghost", "equis", 32)
 	close.name = "Cerrar"
 	_tsize(close, Vector2(32, 32), Vector2(48, 48))
@@ -1007,8 +1025,9 @@ func _build_panel() -> void:
 	var tabs := _hbox(2)
 	tabs.mouse_filter = Control.MOUSE_FILTER_PASS
 	rail.add_child(tabs)
+	_rail = rail
 	var grupo := ButtonGroup.new()
-	for k in TAB_NOMBRES.size():
+	for k in N_TALLER:
 		var tb := _tab_button(k, grupo)
 		var idx := k
 		tb.pressed.connect(func() -> void: _open_tab(idx))
@@ -1148,8 +1167,9 @@ func _open_tab(t: int) -> void:
 		Sfx.click()
 	_tab = t
 	for k in _tab_pages.size():
+		_tab_pages[k].visible = k == t
+	for k in _tab_btns.size():
 		var on := k == t
-		_tab_pages[k].visible = on
 		_tab_btns[k].set_pressed_no_signal(on)
 		(_tab_btns[k].get_meta("ic") as TextureRect).texture = Icons.get_icon(TAB_ICONOS[k], 14, ORANGE if on else INK_2)
 		(_tab_btns[k].get_meta("lbl") as Label).add_theme_color_override("font_color", INK if on else INK_2)
@@ -1161,6 +1181,10 @@ func _open_tab(t: int) -> void:
 		Tab.AJUSTES:
 			_refresh_options()
 			_refresh_controls_help()
+	var en_ajustes := t == Tab.AJUSTES
+	_rail.visible = not en_ajustes
+	_btn_ajustes.visible = not en_ajustes
+	_btn_volver.visible = en_ajustes
 	_shop_coins.text = Cfg.fmt_num(_money_v)
 	_panel.visible = true
 	_dim.visible = true
@@ -1924,7 +1948,7 @@ func _set_switch(key: String, on: bool) -> void:
 const AYUDA_PC := [
 	["Mirar", "Ratón"], ["Moverse", "W A S D"], ["Correr", "Mayús"],
 	["Recoger", "Clic izq. · E · Espacio"], ["Vaciar en el granero", "Q"],
-	["Plantar granero", "F"], ["Taller", "Tab"], ["Pestañas", "1 2 3 4 5 6"], ["Vista 1.ª / 3.ª persona", "V"],
+	["Plantar granero", "F"], ["Taller", "Tab"], ["Pestañas", "1 2 3 4 5"], ["Vista 1.ª / 3.ª persona", "V"],
 	["Soltar ratón · menú", "Esc"],
 	["Mando", "Sticks · L3 correr · A/RT recoger · X vaciar · Y taller · LB/RB pestañas"],
 ]
@@ -1934,7 +1958,7 @@ const AYUDA_DEDO := [
 	["Mirar", "Arrastra en la mitad derecha"],
 	["Recoger", "Mantén el disco naranja; puedes andar a la vez"],
 	["Vaciar", "Aparece junto al granero"],
-	["Menús", "Botón Taller, arriba a la derecha"],
+	["Menús", "Taller: botón arriba a la derecha · Ajustes: engranaje de la hoja"],
 	["Vista", "Botón del ojo: primera o tercera persona"],
 ]
 
@@ -2113,7 +2137,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	if ev is InputEventKey and ev.pressed and not ev.echo:
 		var k: int = ev.physical_keycode - KEY_1
-		if k >= 0 and k < TAB_NOMBRES.size():
+		if k >= 0 and k < N_TALLER:
 			_open_tab(k)
 			get_viewport().set_input_as_handled()
 			return
@@ -2122,7 +2146,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev.button_index == JOY_BUTTON_LEFT_SHOULDER: d = -1
 		elif ev.button_index == JOY_BUTTON_RIGHT_SHOULDER: d = 1
 		if d != 0:
-			_open_tab(wrapi(_tab + d, 0, TAB_NOMBRES.size()))
+			_open_tab(wrapi(_tab + d, 0, N_TALLER))
 			get_viewport().set_input_as_handled()
 
 
