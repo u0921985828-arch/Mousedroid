@@ -6,7 +6,7 @@ extends Node
 ## volver a medir el tiempo de sector.
 
 # --- Campo ------------------------------------------------------------------
-const GRID := 6                       ## sectores por lado -> 36 sectores
+const GRID := 9                       ## sectores por lado -> 81 sectores
 const SECTORS := GRID * GRID
 ## Posicion del sol: unica fuente. Luz, sombras y el disco del cielo salen de aqui,
 ## asi que cada sombra cae en la direccion opuesta al sol.
@@ -18,7 +18,7 @@ static func sun_rotation() -> Vector3:
 const SECTOR_SIZE := 20.0             ## metros de lado de un sector
 const FIELD_SIZE := GRID * SECTOR_SIZE
 const CROPS_PER_SECTOR := 140         ## 10 surcos de 14
-const CROPS_TOTAL := SECTORS * CROPS_PER_SECTOR   ## 3600
+const CROPS_TOTAL := SECTORS * CROPS_PER_SECTOR   ## 11340
 
 ## Celda de la rejilla espacial. Con 2.5 m salen 8x8 celdas por sector, y la
 ## consulta del cono mas largo (8.4 m) toca como mucho 7x7 celdas.
@@ -69,8 +69,10 @@ const GATE_X := -10.0                  ## eje de la portera
 const GATE_HALF := 4.6                 ## media luz: pasa la cosechadora de 4 filas
 const YARD_X0 := -52.0
 const YARD_X1 := 34.0
-const YARD_Z1 := -102.0                ## fondo del patio (la valla esta en -63)
-const GRANERO_POS := Vector3(-10.0, 0.0, -76.0)
+## El patio sigue pegado a la valla: se desplaza lo que el campo crece sobre 6x6.
+const PATIO_DZ := -(GRID - 6) * SECTOR_SIZE * 0.5
+const YARD_Z1 := -102.0 + PATIO_DZ      ## fondo del patio
+const GRANERO_POS := Vector3(-10.0, 0.0, -76.0 + PATIO_DZ)
 const ALMACEN := 1200                  ## zanahorias que caben en el granero
 
 ## Maquinas de recoleccion. Se compran en orden, una de cada. Trabajan solas:
@@ -95,10 +97,10 @@ const PLANTAS := [
 const GRANEL_RITMO := 3.0
 ## Parcelas de las plantas en el patio (centro de la solera) y su giro.
 const PARCELAS := [
-	Vector3(-29.0, 0.0, -72.0),
-	Vector3(-29.0, 0.0, -90.0),
-	Vector3(9.0, 0.0, -92.0),
-	Vector3(24.0, 0.0, -92.0),
+	Vector3(-29.0, 0.0, -72.0 + PATIO_DZ),
+	Vector3(-29.0, 0.0, -90.0 + PATIO_DZ),
+	Vector3(9.0, 0.0, -92.0 + PATIO_DZ),
+	Vector3(24.0, 0.0, -92.0 + PATIO_DZ),
 ]
 
 

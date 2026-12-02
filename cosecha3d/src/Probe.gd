@@ -55,9 +55,9 @@ func _go() -> void:
 func _estructura() -> void:
 	print("\n-- estructura del campo")
 	var f: Field = m.field
-	_ok("36 sectores", Cfg.SECTORS == 36, "%d" % Cfg.SECTORS)
-	_ok("5040 cultivos (36 sectores x 10 surcos x 14)", Cfg.CROPS_TOTAL == 5040, "%d" % Cfg.CROPS_TOTAL)
-	_ok("un MultiMesh por sector", f.mm.size() == 36, "%d" % f.mm.size())
+	_ok("sectores = GRID^2", Cfg.SECTORS == Cfg.GRID * Cfg.GRID, "%d" % Cfg.SECTORS)
+	_ok("cultivos = sectores x 10 surcos x 14", Cfg.CROPS_TOTAL == Cfg.SECTORS * 140, "%d" % Cfg.CROPS_TOTAL)
+	_ok("un MultiMesh por sector", f.mm.size() == Cfg.SECTORS, "%d" % f.mm.size())
 	var alive := 0
 	for s in Cfg.SECTORS:
 		alive += f.alive_count[s]
@@ -350,7 +350,7 @@ func _recoleccion() -> void:
 		if f.sector_state[nb] == 1:
 			abiertos += 1
 	_ok("vecinos asignados", abiertos == nbs.size(), "%d de %d" % [abiertos, nbs.size()])
-	_ok("el campo marca 2,8 %", absf(f.field_percent() - 100.0 / 36.0) < 0.01,
+	_ok("el campo marca 2,8 %", absf(f.field_percent() - 100.0 / Cfg.SECTORS) < 0.01,
 		"%.2f %%" % f.field_percent())
 	var sum_cells := 0
 	for cell: PackedInt32Array in f.cells[s]:
@@ -358,7 +358,7 @@ func _recoleccion() -> void:
 	_ok("rejilla vacia tras limpiar el sector", sum_cells == 0, "%d" % sum_cells)
 	_ok("visible_instance_count a 0", f.mm[s].visible_instance_count == 0)
 	# Partida de 100 por sector: el sector 0 limpio y el 1 a medias.
-	var vieja := PackedByteArray(); vieja.resize(Cfg.SECTORS * 100 / 8); vieja.fill(255)
+	var vieja := PackedByteArray(); vieja.resize((Cfg.SECTORS * 100 + 7) / 8); vieja.fill(255)
 	for k in 100:
 		vieja[k >> 3] &= ~(1 << (k & 7))
 	for k in 50:
@@ -496,8 +496,8 @@ func _granja() -> void:
 			fuera += 1
 	_ok("cada zanahoria sobre la cresta de su surco", fuera == 0, "%d fuera" % fuera)
 	_ok("un caballon por surco (360, un dibujado)", f.ridges_mm.instance_count == Cfg.SECTORS * Field.FILAS)
-	_ok("la valla frena fuera de la portera", Player.confine(Vector3(30, 0, -62.6)).z >= -62.5)
-	_ok("por la portera se pasa al patio", Player.confine(Vector3(Cfg.GATE_X, 0, -80)).z == -80.0)
+	_ok("la valla frena fuera de la portera", Player.confine(Vector3(30, 0, -(Cfg.FIELD_SIZE * 0.5 + 2.6))).z >= -(Cfg.FIELD_SIZE * 0.5 + 2.5))
+	_ok("por la portera se pasa al patio", Player.confine(Vector3(Cfg.GATE_X, 0, -80.0 + Cfg.PATIO_DZ)).z == -80.0 + Cfg.PATIO_DZ)
 	_ok("el granero esta en el patio", Cfg.in_yard(m.deposit.global_position + Vector3(0, 0, -1)))
 
 	var farm: Node = m.farm
@@ -557,7 +557,7 @@ func _granja() -> void:
 	m._save()
 	var st := SaveGame.load_state()
 	_ok("la granja entra en el guardado", st.get("farm", PackedByteArray()) == bytes)
-	_ok("el guardado sigue por debajo de 1 KB", SaveGame.size_bytes() < 1024, "%d" % SaveGame.size_bytes())
+	_ok("el guardado sigue por debajo de 2 KB", SaveGame.size_bytes() < 2048, "%d" % SaveGame.size_bytes())
 	farm.reset()
 	farm.from_bytes(bytes)
 	_ok("la granja se relee", farm.machine_owned(1) and farm.plant_owned(0) and farm.stock == Cfg.ALMACEN)
@@ -575,7 +575,7 @@ func _guardado() -> void:
 	_num("tamano del guardado", "%d bytes" % bytes)
 	_num("la version HTML guardaba", "183 000 bytes")
 	_num("reduccion", "%.2f %%" % (100.0 - float(bytes) / 183000.0 * 100.0))
-	_ok("por debajo de 1 KB", bytes < 1024, "%d" % bytes)
+	_ok("por debajo de 2 KB", bytes < 2048, "%d" % bytes)
 
 	var mask_before := f.alive_mask()
 	var money_before: int = m.money

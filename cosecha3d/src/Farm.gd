@@ -67,7 +67,7 @@ func can_buy_plant(i: int) -> bool:
 
 
 func parking_of(i: int) -> Vector3:
-	return Vector3(2.0 + i * 8.0, 0.0, -72.0)
+	return Vector3(2.0 + i * 8.0, 0.0, -72.0 + Cfg.PATIO_DZ)
 
 
 func add_machine(i: int) -> void:
@@ -290,8 +290,8 @@ func _build_patio() -> void:
 func _build_cochera() -> void:
 	var x0 := -1.5
 	var x1 := 30.5
-	var zf := -66.6
-	var zb := -78.0
+	var zf := -66.6 + Cfg.PATIO_DZ
+	var zb := -78.0 + Cfg.PATIO_DZ
 	var hf := 5.6
 	var hb := 4.9
 	var n := 6

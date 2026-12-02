@@ -10,7 +10,7 @@ extends Node3D
 ## mismo que en v28: 36 vallas sueltas son 36 dibujados que no hacen falta.
 
 const SAVE_EVERY := 20.0
-const START_SECTOR := 2          ## borde sur, centrado: el primer encargo
+const START_SECTOR := Cfg.GRID / 2          ## borde sur, centrado: el primer encargo
 
 var field: Field
 var player: Player

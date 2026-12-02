@@ -472,7 +472,7 @@ func field_percent() -> float:
 ## cultivo: 183 KB para datos que la semilla ya determina.
 func alive_mask() -> PackedByteArray:
 	var out := PackedByteArray()
-	out.resize(Cfg.CROPS_TOTAL / 8)
+	out.resize((Cfg.CROPS_TOTAL + 7) / 8)
 	out.fill(0)
 	for id in Cfg.CROPS_TOTAL:
 		if crop_alive[id] == 1:
@@ -485,7 +485,7 @@ func apply_mask(mask: PackedByteArray) -> void:
 	# recogido de cada sector en proporcion, en vez de replantarlo todo
 	# con los sectores marcados como acabados.
 	const VIEJO := 100
-	if mask.size() == Cfg.SECTORS * VIEJO / 8 and Cfg.CROPS_PER_SECTOR != VIEJO:
+	if mask.size() == (Cfg.SECTORS * VIEJO + 7) / 8 and Cfg.CROPS_PER_SECTOR != VIEJO:
 		for s in Cfg.SECTORS:
 			var h := 0
 			for k in VIEJO:
@@ -497,7 +497,7 @@ func apply_mask(mask: PackedByteArray) -> void:
 				crop_alive[s * Cfg.CROPS_PER_SECTOR + k] = 0 if k < muertas else 1
 		_refill_from_alive()
 		return
-	if mask.size() != Cfg.CROPS_TOTAL / 8:
+	if mask.size() != (Cfg.CROPS_TOTAL + 7) / 8:
 		push_warning("mascara de tamano inesperado: %d" % mask.size())
 		return
 	for id in Cfg.CROPS_TOTAL:
