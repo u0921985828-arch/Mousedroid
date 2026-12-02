@@ -267,7 +267,7 @@ func _avanzar_musica(dt: float) -> void:
 	if _actual < 0:
 		return
 	_fundido = minf(_fundido + dt / 3.0, 1.0)
-	var objetivo := linear_to_db(maxf(musica_vol * 0.32, 0.0001))
+	var objetivo := linear_to_db(maxf(Settings.musica_vol() * 0.32, 0.0001))
 	_musica.volume_db = lerpf(-50.0, objetivo, _fundido)
 	_musica_b.volume_db = lerpf(objetivo, -80.0, _fundido)
 	if _fundido >= 1.0 and _musica_b.playing:

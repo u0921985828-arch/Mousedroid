@@ -14,6 +14,7 @@ signal load_changed(now: int, cap: int)
 
 var input_move := Vector2.ZERO           ## x derecha, y adelante; -1..1
 var input_look := Vector2.ZERO           ## se consume cada fotograma
+var _zancada := 0.0                      ## metros andados desde el ultimo paso
 var jump_request := false                ## salto pedido desde el tactil
 var menu_open := false                   ## con un menu abierto no se mueve ni se recoge
 var holding := false
@@ -227,14 +228,26 @@ func _move(dt: float) -> void:
 	else:
 		if velocity.y < -2.0:
 			_landed_kick = minf(-velocity.y * 0.012, 0.09)
+			Sfx.aterriza(-velocity.y / 8.0)
 		velocity.y = 0.0
 
 	# Despues de la gravedad: en el suelo, el salto no se borra con el apoyo.
 	if (jump_request or Input.is_action_just_pressed("saltar")) and is_on_floor() and not menu_open:
 		velocity.y = Cfg.JUMP_SPEED
+		Sfx.salto()
 	jump_request = false
 
 	move_and_slide()
+
+	# Pasos: uno por zancada recorrida en el suelo.
+	if is_on_floor():
+		_zancada += Vector2(velocity.x, velocity.z).length() * dt
+		var largo := 2.3 if (running or Input.is_action_pressed("correr")) else 1.8
+		if _zancada >= largo:
+			_zancada = 0.0
+			Sfx.paso(Cfg.in_yard(position), largo > 2.0)
+	else:
+		_zancada = 0.0
 
 	position = confine(position)
 

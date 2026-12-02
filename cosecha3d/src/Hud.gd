@@ -194,6 +194,8 @@ var _seed_sub: Label
 var _seed_rows: Array[Dictionary] = []
 var _sens_lbl: Label
 var _zona_btn: Button
+var _mus_btn: Button
+var _efe_btn: Button
 var _opt_btns := {}
 var _controls_help: VBoxContainer
 var _help_title: Label
@@ -1856,6 +1858,19 @@ func _build_options(col: VBoxContainer) -> void:
 		Settings.zona = (Settings.zona + 1) % 3
 		Settings.apply())
 	_opt_row(col, "Zona de recogida", [_zona_btn])
+	_mus_btn = _btn("", "secondary", "", 30); _tsize(_mus_btn, Vector2(150, 30), Vector2(170, 48))
+	_mus_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mus_btn.pressed.connect(func() -> void:
+		Settings.musica = (Settings.musica + 1) % 4
+		Settings.apply())
+	_opt_row(col, "Música de fondo", [_mus_btn])
+	_efe_btn = _btn("", "secondary", "", 30); _tsize(_efe_btn, Vector2(150, 30), Vector2(170, 48))
+	_efe_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_efe_btn.pressed.connect(func() -> void:
+		Settings.efectos = (Settings.efectos + 1) % 4
+		Settings.apply()
+		Sfx.coin())
+	_opt_row(col, "Efectos de sonido", [_efe_btn])
 
 	col.add_child(_section("Lectura"))
 	var tx := _btn("", "secondary", "", 30); _tsize(tx, Vector2(104, 30), Vector2(116, 48))
@@ -1990,6 +2005,8 @@ func _set_sens(v: float) -> void:
 func _refresh_options() -> void:
 	if _sens_lbl: _sens_lbl.text = "%.1f" % Settings.sens
 	if _zona_btn: _zona_btn.text = ["Nunca", "Al recoger", "Siempre"][Settings.zona]
+	if _mus_btn: _mus_btn.text = ["Silencio", "Baja", "Normal", "Alta"][Settings.musica]
+	if _efe_btn: _efe_btn.text = ["Silencio", "Bajos", "Normales", "Altos"][Settings.efectos]
 	_set_switch("lefty", Settings.lefty)
 	_set_switch("iy", Settings.invert_y)
 	_set_switch("cb", Settings.colorblind)

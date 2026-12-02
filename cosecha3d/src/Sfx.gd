@@ -18,6 +18,9 @@ var _loop_want := 0.0
 var _loop_level := 0.0
 var _click: AudioStreamWAV
 var _seeds_snd: AudioStreamWAV
+var _paso_hierba: AudioStreamWAV
+var _paso_grava: AudioStreamWAV
+var _salto: AudioStreamWAV
 
 
 func _ready() -> void:
@@ -28,6 +31,9 @@ func _ready() -> void:
 
 	_click = _make(0.050, _voice_click)
 	_seeds_snd = _make(0.420, _voice_seeds)
+	_paso_hierba = _make(0.110, _voice_paso_hierba)
+	_paso_grava = _make(0.090, _voice_paso_grava)
+	_salto = _make(0.200, _voice_salto)
 
 	_loop_player = AudioStreamPlayer.new()
 	_loop_player.stream = _make(1.000, _voice_suction, true)
@@ -123,6 +129,29 @@ func _voice_seeds(t: float, d: float) -> float:
 	return (sin(TAU * f * t) * 0.6 + sin(TAU * f * 1.5 * t) * 0.2) * exp(-t / (d * 0.35)) * 0.40
 
 
+## Ruido determinista en -1..1: sin semilla de reloj, el sonido sale igual siempre.
+func _ruido(t: float, k: float) -> float:
+	return fposmod(sin(t * 9871.3 * k + k * 3.1) * 43758.5453, 1.0) * 2.0 - 1.0
+
+
+## Paso sobre hierba: roce suave, ruido tapado por un golpe sordo.
+func _voice_paso_hierba(t: float, d: float) -> float:
+	var e := exp(-t / (d * 0.30))
+	return (_ruido(t, 1.0) * 0.30 + sin(TAU * 95.0 * t) * 0.35) * e
+
+
+## Paso sobre grava del patio: crujido mas seco y agudo.
+func _voice_paso_grava(t: float, d: float) -> float:
+	var e := exp(-t / (d * 0.22))
+	return (_ruido(t, 2.0) * 0.55 + _ruido(t * 1.7, 3.0) * 0.25) * e
+
+
+## Salto: un barrido ascendente corto.
+func _voice_salto(t: float, d: float) -> float:
+	var f := 220.0 + 520.0 * (t / d)
+	return sin(TAU * f * t) * exp(-t / (d * 0.5)) * 0.35
+
+
 # ------------------------------------------------------------------- control ---
 
 func _process(dt: float) -> void:
@@ -142,7 +171,7 @@ func _shoot(st: AudioStreamWAV, pitch := 1.0, vol_db := 0.0) -> void:
 	_next = (_next + 1) % _pool.size()
 	p.stream = st
 	p.pitch_scale = pitch
-	p.volume_db = vol_db
+	p.volume_db = vol_db + Settings.efectos_db()
 	p.play()
 
 
@@ -175,3 +204,17 @@ func dump(n := 1) -> void:
 
 func seeds() -> void:
 	_shoot(_seeds_snd, 1.0, -5.0)
+
+## Paso: la grava del patio suena distinta de la hierba del campo.
+func paso(grava := false, corriendo := false) -> void:
+	var pitch := randf_range(0.88, 1.12) * (1.12 if corriendo else 1.0)
+	_shoot(_paso_grava if grava else _paso_hierba, pitch, -14.0 if not corriendo else -11.0)
+
+
+func salto() -> void:
+	_shoot(_salto, randf_range(0.96, 1.05), -9.0)
+
+
+## Aterrizaje: el golpe grave de siempre, mas flojo cuanto menos cae.
+func aterriza(fuerza := 1.0) -> void:
+	_shoot(_thud, randf_range(1.15, 1.3), -14.0 + clampf(fuerza, 0.0, 1.0) * 8.0)

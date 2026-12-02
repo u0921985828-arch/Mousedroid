@@ -9,6 +9,8 @@ var text_scale := 1.0      ## 1.0, 1.25 o 1.5: escala de toda la interfaz, en vi
 var reduce_motion := false ## sin bob de camara ni balanceo de la herramienta
 var invert_y := false      ## mirada vertical invertida (raton, dedo y mando)
 var tercera := false       ## vista en tercera persona
+var musica := 2             ## 0 silencio, 1 baja, 2 normal, 3 alta
+var efectos := 2            ## igual para los efectos de sonido
 var zona := 1               ## triangulo de recogida: 0 nunca, 1 solo al recoger, 2 siempre
 const PATH := "user://ajustes.dat"
 
@@ -35,6 +37,10 @@ func load_s() -> void:
 		tercera = f.get_8() == 1
 	if f.get_position() < f.get_length():
 		zona = clampi(f.get_8(), 0, 2)
+	if f.get_position() < f.get_length():
+		musica = clampi(f.get_8(), 0, 3)
+	if f.get_position() < f.get_length():
+		efectos = clampi(f.get_8(), 0, 3)
 	f.close()
 
 func save_s() -> void:
@@ -45,7 +51,17 @@ func save_s() -> void:
 	f.store_float(text_scale); f.store_8(int(reduce_motion)); f.store_8(int(invert_y))
 	f.store_8(int(tercera))
 	f.store_8(zona)
+	f.store_8(musica)
+	f.store_8(efectos)
 	f.close()
+
+func musica_vol() -> float:
+	return [0.0, 0.3, 0.55, 0.9][musica]
+
+
+## Ajuste en decibelios de los efectos; -80 es silencio.
+func efectos_db() -> float:
+	return [-80.0, -9.0, 0.0, 4.0][efectos]
 
 func apply() -> void:
 	changed.emit()
