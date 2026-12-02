@@ -1907,6 +1907,21 @@ func _build_cesped(rng: RandomNumberGenerator, half: float) -> void:
 				[Vector3(-half, 0.012, a), Vector3(half, 0.012, a), Vector3(half, 0.012, b), Vector3(-half, 0.012, b)]]:
 			for v: Vector3 in [q[0], q[2], q[1], q[0], q[3], q[2]]:
 				st.add_vertex(v)
+	# Verde entre bancales: una franja de pradera en cada surco, de linde a linde.
+	var paso0 := (Cfg.SECTOR_SIZE - Field.MARGEN * 2.0) / float(Field.FILAS - 1)
+	for s in Cfg.SECTORS:
+		var o0 := Cfg.sector_center(s) - Vector3(Cfg.SECTOR_SIZE, 0, Cfg.SECTOR_SIZE) * 0.5
+		for f in Field.FILAS - 1:
+			var zc := o0.z + Field.fila_z(f) + paso0 * 0.5
+			var hw := (paso0 - Field.CABALLON_ANCHO) * 0.5 - 0.02
+			var xa := o0.x + libre * 0.5
+			var xb := o0.x + Cfg.SECTOR_SIZE - libre * 0.5
+			var qa := Vector3(xa, 0.011, zc - hw)
+			var qb := Vector3(xb, 0.011, zc - hw)
+			var qc := Vector3(xb, 0.011, zc + hw)
+			var qd := Vector3(xa, 0.011, zc + hw)
+			for v: Vector3 in [qa, qc, qb, qa, qd, qc]:
+				st.add_vertex(v)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = Assets.meadow_mat
@@ -1917,7 +1932,7 @@ func _build_cesped(rng: RandomNumberGenerator, half: float) -> void:
 	# Matas: en las lindes, mas altas; en el fondo del surco, bajas y ralas.
 	var paso := (Cfg.SECTOR_SIZE - Field.MARGEN * 2.0) / float(Field.FILAS - 1)
 	var n_lindes := (Cfg.GRID + 1) * 2 * 90
-	var n_surcos := Cfg.SECTORS * (Field.FILAS - 1) * 7
+	var n_surcos := Cfg.SECTORS * (Field.FILAS - 1) * 24
 	var gmm := MultiMesh.new()
 	gmm.transform_format = MultiMesh.TRANSFORM_3D
 	gmm.mesh = _grass_mesh()
@@ -1938,11 +1953,11 @@ func _build_cesped(rng: RandomNumberGenerator, half: float) -> void:
 		var o := Cfg.sector_center(s) - Vector3(Cfg.SECTOR_SIZE, 0, Cfg.SECTOR_SIZE) * 0.5
 		for f in Field.FILAS - 1:
 			var z := Field.fila_z(f) + paso * 0.5
-			for j in 7:
-				var x := rng.randf_range(Field.MARGEN - 0.8, Cfg.SECTOR_SIZE - Field.MARGEN + 0.8)
-				var sc := rng.randf_range(0.30, 0.55)
-				var bs := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc))
-				gmm.set_instance_transform(i, Transform3D(bs, o + Vector3(x, 0, z + rng.randf_range(-0.18, 0.18)))); i += 1
+			for j in 24:
+				var x := rng.randf_range(1.0, Cfg.SECTOR_SIZE - 1.0)
+				var sc := rng.randf_range(0.34, 0.62)
+				var bs := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.15), sc))
+				gmm.set_instance_transform(i, Transform3D(bs, o + Vector3(x, 0.01, z + rng.randf_range(-0.2, 0.2)))); i += 1
 	var gi := MultiMeshInstance3D.new()
 	gi.multimesh = gmm
 	gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

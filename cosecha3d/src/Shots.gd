@@ -393,6 +393,8 @@ func _nuevas(c: Vector3) -> void:
 	var cx := T.CERRO.x + 40.0
 	await _vista(Vector3(cx, T.altura(cx, T.CERRO.y) + 2.2, T.CERRO.y), Vector3(0, 0, 0), "38-desde-el-cerro")
 	await _vista(Vector3(-half - 60.0, 40.0, -60.0), Vector3(T.CERRO.x, 25.0, T.CERRO.y), "36-cerro-lejos")
+	await _vista(Vector3(-20, 1.7, 10), Vector3(-20, 0.4, -6), "35-surcos-verdes")
+	await _vista(Vector3(-half + 12.0, 2.0, 20.0), Vector3(-half - 160.0, 22.0, 40.0), "34-monte-desde-valla")
 	await _vista(Vector3(0, 5, 70), Vector3(0, 30, -350), "40-montanas-norte")
 	await _vista(Vector3(-30, 5, 30), Vector3(-320, 28, 40), "41-montanas-oeste")
 	await _vista(Vector3(30, 5, 0), Vector3(340, 4, 190), "42-valle")

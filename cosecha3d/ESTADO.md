@@ -187,3 +187,5 @@ Estado de partida: cambios de transporte visible y báscula escritos (`Acarreo.g
 - `Clima.gd`: lluvia, confeti de feria y moscas de plaga como partículas que siguen al jugador, más tinte de luz.
 - Doradas visibles (MultiMesh dorado, `Field.dorada_cogida`), `Field.replantar()` para Nueva cosecha, selector de cultivo oculto (solo zanahorias).
 - Sonda: 141 comprobaciones, 0 fallos.
+- Verde entre bancales: una franja de pradera en cada surco (9 por sector, de linde a linde) y 24 matas por surco, además de las lindes entre sectores.
+- Monte rehecho: cerro de 52 m más ancho, detalle fino, manchas de color, pinos de dos pisos en bosquetes (`Terreno._arboles`); se quitan los pinos lejanos oscuros.

@@ -26,7 +26,6 @@ func _ready() -> void:
 	_build_suelo_lejano()
 	Terreno.construir(self)
 	_build_montanas()
-	_build_pinos()
 	_build_valle()
 	_build_rio()
 	_build_colinas_valle()
