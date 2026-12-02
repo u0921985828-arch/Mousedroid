@@ -44,6 +44,7 @@ func load_s() -> void:
 		efectos = clampi(f.get_8(), 0, 3)
 	if f.get_position() < f.get_length():
 		cultivo = clampi(f.get_8(), 0, Cfg.CULTIVOS.size() - 1)
+	cultivo = 0           # el juego es de zanahorias: los otros cultivos quedan como datos
 	Assets.aplicar_cultivo(cultivo)
 	f.close()
 

@@ -15,6 +15,7 @@ class_name Field
 
 signal sector_progress(sector: int, harvested: int)
 signal sector_completed(sector: int)
+signal dorada_cogida(pos: Vector3)   ## una zanahoria dorada ha salido de la tierra
 
 const Build := preload("res://src/Build.gd")
 const BAR_W := 0.12
@@ -43,6 +44,12 @@ var crop_yaw := PackedFloat32Array()
 var crop_scl := PackedFloat32Array()
 var crop_sink := PackedFloat32Array()    ## cuanto se entierra: unas asoman mas
 var crop_tilt := PackedFloat32Array()    ## inclinacion respecto a la vertical
+## Doradas: unas pocas, siempre las mismas para una misma semilla, con su propio
+## MultiMesh brillante. Solo se dibujan las que siguen en pie.
+const PROB_DORADA := 1.0 / 260.0
+var dorada_ids := PackedInt32Array()
+var _dor_slot := {}
+var dor_mm: MultiMesh
 var crop_alive := PackedByteArray()      ## 1 en pie, 0 recogido -> esto se guarda
 var crop_slot := PackedInt32Array()      ## ranura en el MultiMesh, -1 si recogido
 var crop_cell := PackedInt32Array()      ## celda local (0..63) dentro del sector
@@ -69,6 +76,7 @@ func build() -> void:
 	_build_nodes()
 	_build_ridges()
 	_build_frames()
+	_build_doradas()
 
 
 func _alloc() -> void:
@@ -237,6 +245,60 @@ func _build_nodes() -> void:
 		hi.custom_aabb = inst.custom_aabb
 		add_child(hi)
 		holes_mm.append(hm)
+
+
+## Elige las doradas con su propio generador (no toca el reparto del campo) y
+## las dibuja con un material de oro con brillo propio, un poco mas grandes.
+func _build_doradas() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = world_seed ^ 0x0D0DA
+	dorada_ids = PackedInt32Array()
+	for id in Cfg.CROPS_TOTAL:
+		if rng.randf() < PROB_DORADA:
+			dorada_ids.append(id)
+	dor_mm = MultiMesh.new()
+	dor_mm.transform_format = MultiMesh.TRANSFORM_3D
+	dor_mm.mesh = Assets.carrot_mesh
+	dor_mm.instance_count = maxi(dorada_ids.size(), 1)
+	_dor_slot.clear()
+	for i in dorada_ids.size():
+		_dor_slot[dorada_ids[i]] = i
+	var oro := StandardMaterial3D.new()
+	oro.albedo_color = Color(1.0, 0.80, 0.22)
+	oro.metallic = 0.9
+	oro.roughness = 0.28
+	oro.emission_enabled = true
+	oro.emission = Color(1.0, 0.72, 0.12)
+	oro.emission_energy_multiplier = 0.9
+	var mi := MultiMeshInstance3D.new()
+	mi.name = "Doradas"
+	mi.multimesh = dor_mm
+	mi.material_override = oro
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	_refrescar_doradas()
+
+
+## Pone en pie las doradas vivas y esconde (escala 0) las recogidas.
+func _refrescar_doradas() -> void:
+	if dor_mm == null:
+		return
+	for i in dorada_ids.size():
+		_pon_dorada(dorada_ids[i])
+
+
+func _pon_dorada(id: int) -> void:
+	var i: int = _dor_slot[id]
+	if crop_alive[id] == 1:
+		var t := _xform(id)
+		t.basis = t.basis.scaled(Vector3.ONE * 1.35)
+		dor_mm.set_instance_transform(i, t)
+	else:
+		dor_mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3(0, -50, 0)))
+
+
+func es_dorada(id: int) -> bool:
+	return _dor_slot.has(id)
 
 
 ## Los 36 marcos en un unico MultiMesh con color por instancia: un dibujado
@@ -424,6 +486,9 @@ func reap(id: int) -> bool:
 	sc[last] = id
 	slot_crop[s] = sc
 	crop_slot[id] = -1
+	var era_dorada := _dor_slot.has(id)
+	if era_dorada:
+		_pon_dorada(id)
 	alive_count[s] = last
 	mm[s].visible_instance_count = last
 
@@ -452,6 +517,8 @@ func reap(id: int) -> bool:
 	sector_progress.emit(s, harvested)
 	if alive_count[s] == 0:
 		sector_completed.emit(s)
+	if era_dorada:
+		dorada_cogida.emit(crop_pos[id])
 	return true
 
 
@@ -505,6 +572,13 @@ func apply_mask(mask: PackedByteArray) -> void:
 	_refill_from_alive()
 
 
+## Vuelve a plantar todo el campo y lo deja cerrado: «Nueva cosecha».
+func replantar() -> void:
+	crop_alive.fill(1)
+	sector_state.fill(0)
+	_refill_from_alive()
+
+
 ## Reconstruye MultiMeshes, huecos y rejilla desde el bitmask. Se llama una
 ## vez al cargar, no por fotograma.
 func _refill_from_alive() -> void:
@@ -540,3 +614,4 @@ func _refill_from_alive() -> void:
 	_rebuild_cells()
 	for s in Cfg.SECTORS:
 		_paint_frame(s)
+	_refrescar_doradas()

@@ -1980,7 +1980,8 @@ func _build_options(col: VBoxContainer) -> void:
 	_cul_btn.pressed.connect(func() -> void:
 		Settings.cultivo = (Settings.cultivo + 1) % Cfg.CULTIVOS.size()
 		Settings.apply())
-	_opt_row(col, "Cultivo", [_cul_btn])
+	# El juego es de zanahorias: el selector queda construido pero fuera de la hoja.
+	_cul_btn.visible = false
 	_mus_btn = _btn("", "secondary", "", 30); _tsize(_mus_btn, Vector2(150, 30), Vector2(170, 48))
 	_mus_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_mus_btn.pressed.connect(func() -> void:

@@ -321,7 +321,51 @@ func _vista(desde: Vector3, hacia: Vector3, nombre: String) -> void:
 
 
 ## Lo ultimo que se ha pedido: paisaje, animales, herramientas, transporte.
+## La mano sola, sobre fondo neutro y con luz de estudio, desde cuatro lados.
+func _mano_aparte() -> void:
+	var tv := load("res://src/ToolView.gd").new() as Node3D
+	var vistas := [
+		["dorso", Vector3(0.0, 0.20, -0.06), Vector3(0.0, -0.01, -0.06)],
+		["palma", Vector3(0.0, -0.20, -0.06), Vector3(0.0, -0.01, -0.06)],
+		["lado", Vector3(0.20, 0.03, -0.05), Vector3(0.0, -0.01, -0.05)],
+		["frente", Vector3(0.0, 0.05, -0.22), Vector3(0.0, -0.01, -0.05)],
+	]
+	for v in vistas:
+		var sv := SubViewport.new()
+		sv.size = Vector2i(900, 700)
+		sv.own_world_3d = true
+		sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		m.add_child(sv)
+		var env := WorldEnvironment.new()
+		var e := Environment.new()
+		e.background_mode = Environment.BG_COLOR
+		e.background_color = Color(0.22, 0.24, 0.27)
+		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		e.ambient_light_color = Color(0.75, 0.75, 0.8)
+		e.ambient_light_energy = 0.7
+		env.environment = e
+		sv.add_child(env)
+		var sol := DirectionalLight3D.new()
+		sol.rotation = Vector3(-0.9, 0.5, 0.0)
+		sol.light_energy = 0.9
+		sv.add_child(sol)
+		var modelo: Node3D = tv.call("_build_model", 0, false)
+		sv.add_child(modelo)
+		var cam := Camera3D.new()
+		cam.fov = 40.0
+		sv.add_child(cam)
+		cam.look_at_from_position(v[1], v[2], Vector3.FORWARD if v[0] != "frente" else Vector3.UP)
+		if v[0] == "dorso" or v[0] == "palma":
+			cam.look_at_from_position(v[1], v[2], Vector3(0, 0, -1))
+		for _i in 5:
+			await RenderingServer.frame_post_draw
+		sv.get_texture().get_image().save_png("%s/47-mano-%s.png" % [dir_out, v[0]])
+		print("  [captura] 47-mano-%s" % v[0])
+		sv.queue_free()
+
+
 func _nuevas(c: Vector3) -> void:
+	await _mano_aparte()
 	var half := Cfg.FIELD_SIZE * 0.5
 	# Panel de metas: encargos, siguiente compra, reto semanal y un evento.
 	Metas.reset_total()
@@ -342,6 +386,35 @@ func _nuevas(c: Vector3) -> void:
 	await _vista(Vector3(-half - 22.0, 2.4, 32.0), Vector3(-half - 46.0, 1.0, 24.0), "43-vacas")
 	await _vista(Vector3(half + 26.0, 2.4, -20.0), Vector3(half + 50.0, 1.0, -28.0), "44-caballos")
 	await _vista(Vector3(0, 40, half + 40.0), Vector3(0, 0, 0), "45-campo-grande")
+	# La mano a pelo (nivel 0), de cerca y a pantalla completa.
+	_aim(c + Vector3(0, 0, 3.0), PI, -0.55)
+	m.player.set_tool(0, false)
+	m._rebuild_cone()
+	_sim(0.5, true)
+	await _shot("46-herramienta-0")
+	# Primer plano: la misma mano, tres veces mas grande y al centro.
+	var tv: Node3D = m.player.tool_view
+	var pos0 := tv.position
+	var esc0 := tv.scale
+	print("  tool_view pos ", pos0, " scale ", esc0)
+	tv.scale = esc0 * 3.2
+	tv.position = pos0 * 0.55 + Vector3(0.10, 0.0, 0.0)
+	for _i in 4:
+		await get_tree().process_frame
+	await _shot("46-mano-primer-plano")
+	# Dorso de frente, y palma de frente: asi se juzgan dedos y pulgar.
+	tv.rotation.x = -1.15
+	for _i in 4:
+		await get_tree().process_frame
+	await _shot("46-mano-dorso")
+	tv.rotation.x = 1.15
+	tv.rotation.z = PI
+	for _i in 4:
+		await get_tree().process_frame
+	await _shot("46-mano-palma")
+	tv.rotation = Vector3.ZERO
+	tv.scale = esc0
+	tv.position = pos0
 	# Herramientas, una a una, en primera persona sobre el campo.
 	for lv in range(1, Cfg.TOOLS.size()):
 		_aim(c + Vector3(0, 0, 3.0), PI, -0.40)

@@ -73,6 +73,7 @@ func _ready() -> void:
 	field.build()
 	field.sector_progress.connect(_on_sector_progress)
 	field.sector_completed.connect(_on_sector_completed)
+	field.dorada_cogida.connect(_on_dorada)
 
 	player = Player.new()
 	player.name = "Jugador"
@@ -1660,14 +1661,6 @@ func _abono(n: int) -> void:
 
 ## Lo que pasa al recoger: doradas, encargos y racha.
 func _metas_cosecha(n: int, combo_antes: int) -> void:
-	var d := Metas.tirar_doradas(n)
-	if d > 0:
-		var premio := int(round(d * 40.0 * _valor_pieza()))
-		money += premio
-		hud.update_money(money)
-		Sfx.coin()
-		Sfx.seeds()
-		hud.toast("¡%s DORADA! +%d monedas" % [String(Cfg.cultivo()["nombre"]).to_upper(), premio], 2.6)
 	var nivel := player.tool_level
 	Metas.sumar("cosechar", n, nivel)
 	Metas.maximo("racha", _combo, nivel)
@@ -1675,6 +1668,19 @@ func _metas_cosecha(n: int, combo_antes: int) -> void:
 	var t1 := Metas.tramo(_combo)
 	if t1 > t0:
 		hud.toast("Racha en tramo %d · las propinas valen %d %% mas" % [t1, int(50 * t1)], 2.0)
+
+
+## Una dorada de verdad, de las que se ven brillar en el surco.
+func _on_dorada(_pos: Vector3) -> void:
+	if _probe:
+		return
+	Metas.dorada_total += 1
+	var premio := int(round(40.0 * _valor_pieza()))
+	money += premio
+	hud.update_money(money)
+	Sfx.coin()
+	Sfx.seeds()
+	hud.toast("¡%s DORADA! +%d monedas" % [String(Cfg.cultivo()["nombre"]).to_upper(), premio], 2.6)
 
 
 func _on_encargo(txt: String, premio: int) -> void:
@@ -1809,6 +1815,7 @@ func _do_prestigio() -> void:
 		return
 	_presti_t = 0.0
 	Metas.hacer_prestigio()
+	field.replantar()
 	_new_game(true)
 	Metas.asegurar_encargos(0)
 	Sfx.seeds()

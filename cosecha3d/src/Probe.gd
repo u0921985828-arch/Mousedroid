@@ -853,6 +853,14 @@ func _metas() -> void:
 	_ok("metas: la semana siguiente trae reto nuevo", Metas.preparar_semana(0, 78) and Metas.sem_prog == 0 and not Metas.sem_cobrada)
 	Metas.ultimo = 1000.0
 	_ok("metas: ausencia con tope de dos horas", Metas.ausencia(1000.0 + 600.0) == 600.0 and Metas.ausencia(1000.0 + 99999.0) == Metas.MAX_AUSENCIA)
-	Metas.azar = false
-	_ok("metas: sin azar no hay doradas", Metas.tirar_doradas(100000) == 0)
+	_ok("doradas: hay unas pocas y siempre las mismas", m.field.dorada_ids.size() > 10 and m.field.dorada_ids.size() < 120)
+	var did: int = m.field.dorada_ids[0]
+	var avisos := [0]
+	var cbd := func(_p: Vector3) -> void: avisos[0] += 1
+	m.field.dorada_cogida.connect(cbd)
+	m.field.reap(did)
+	_ok("doradas: al recoger una dorada avisa una vez", avisos[0] == 1)
+	m.field.reap(did)
+	_ok("doradas: no avisa dos veces", avisos[0] == 1)
+	m.field.dorada_cogida.disconnect(cbd)
 	Metas.reset_total()
