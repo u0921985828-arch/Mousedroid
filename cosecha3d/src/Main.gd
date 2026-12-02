@@ -29,6 +29,9 @@ const RaidScript := preload("res://src/Raid.gd")
 const Build := preload("res://src/Build.gd")
 const RuletaScript := preload("res://src/Ruleta.gd")
 const AtrezzoScript := preload("res://src/Atrezzo.gd")
+const AmbienteScript := preload("res://src/Ambiente.gd")
+const MoscaScript := preload("res://src/Mosca.gd")
+const GallinaScript := preload("res://src/Gallina.gd")
 var raid: Node3D
 var delivered := 0
 var played := 0.0
@@ -40,6 +43,7 @@ var _farm_ui_t := 0.0
 var _rings: Array = []          ## ondas de sector completo en vuelo: {node, mat, t}
 var _pop_cd := 0.0
 var ruleta: Control
+var ambiente: Node
 var _boost_t := 0.0             ## segundos de monedas dobles (premio de la ruleta)
 var _combo := 0                 ## zanahorias seguidas sin parar de recoger
 var _combo_t := 0.0             ## tiempo desde la ultima: pasado COMBO_VENTANA se corta
@@ -90,7 +94,14 @@ func _ready() -> void:
 	_build_cone()
 	_build_particles()
 	_build_ambient()
-	add_child((preload("res://src/Fauna.gd") as GDScript).new())
+	var fauna: Node = (preload("res://src/Fauna.gd") as GDScript).new()
+	add_child(fauna)
+	# Musica, viento y voces de animales; luego los animales con su cerebro.
+	ambiente = AmbienteScript.new()
+	ambiente.name = "Ambiente"
+	add_child(ambiente)
+	ambiente.fauna = fauna
+	_build_animales()
 	# Parcela del vecino, junto al borde este de la finca (dentro del alcance del jugador).
 	raid = RaidScript.new()
 	raid.name = "ParcelaVecino"
@@ -143,6 +154,7 @@ func _ready() -> void:
 	ruleta.name = "Ruleta"
 	hud.get_parent().add_child(ruleta)
 	hud.ruleta_pressed.connect(_abrir_ruleta)
+	hud.vista_pressed.connect(_toggle_vista)
 	ruleta.premio.connect(_on_premio)
 	ruleta.cerrada.connect(func() -> void: hud.set_ruleta(ruleta.disponible()))
 
@@ -233,7 +245,7 @@ func _build_environment() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 70.0
 	sun.directional_shadow_blend_splits = true
-	sun.shadow_blur = 1.0           # filo limpio sin perder nitidez (con el filtro suave de Quality)
+	sun.shadow_blur = 0.5           # sombras nitidas: son las que dibujan la escena (el probe lo exige)
 	sun.shadow_bias = 0.03
 	# Con el sol bajo, el caballon se sombreaba a si mismo en dientes de sierra
 	# a lo largo del surco. El sesgo normal aparta el muestreo de la superficie.
@@ -392,6 +404,7 @@ func _build_scenery() -> void:
 
 	_build_pradera(rng, half)
 	_build_scatter(rng, half)
+	_build_cesped(rng, half)
 
 	var atr: Node3D = AtrezzoScript.new()
 	atr.name = "Atrezzo"
@@ -1141,11 +1154,11 @@ func _do_skin(i: int) -> void:
 	_save()
 
 
-## Ropa del personaje: la piel es libre; manga y guante se compran una vez.
+## Personaje: pelaje, cara y pelo son libres; la ropa y los sombreros se
+## compran una vez y luego se ponen y quitan gratis.
 func _do_ropa(kind: String, i: int) -> void:
-	if kind != "piel" and not Progreso.owns_ropa(kind, i):
-		var lista: Array = Progreso.MANGAS if kind == "manga" else Progreso.GUANTES
-		var cost := int(lista[i]["cost"])
+	if not Progreso.owns_ropa(kind, i):
+		var cost := Progreso.coste(kind, i)
 		if money < cost:
 			return
 		money -= cost
@@ -1350,6 +1363,7 @@ func _process(dt: float) -> void:
 	if Input.is_action_just_pressed("plantar_deposito"): _do_plant()
 	if Input.is_action_just_pressed("tienda"): _toggle_shop()
 	if Input.is_action_just_pressed("calidad"): Quality.cycle()
+	if Input.is_action_just_pressed("vista"): _toggle_vista()
 
 	_save_t += dt
 	if _save_t >= SAVE_EVERY:
@@ -1471,11 +1485,108 @@ func _on_premio(i: int) -> void:
 				Progreso.unlock_ropa(r[0], r[1])
 				Progreso.set_ropa(r[0], r[1])
 				player.tool_view.refresh_skin()
-				var lista: Array = Progreso.MANGAS if r[0] == "manga" else Progreso.GUANTES
-				hud.toast("%s nueva: %s · ya la llevas puesta" % ["Manga" if r[0] == "manga" else "Guante", lista[r[1]]["name"]], 3.0)
+				var lista: Array = Progreso.catalogo(r[0])
+				hud.toast("%s nuevo: %s · ya lo llevas puesto" % [Progreso.TIPO_NOMBRE[r[0]], lista[r[1]]["name"]], 3.0)
 			Sfx.fanfare()
 		"respin":
 			Progreso.tirada_extra = true
 			Sfx.coin()
 	_refresh_all()
 	_save()
+
+
+## Primera o tercera persona. Se guarda en Ajustes, no en la partida.
+func _toggle_vista() -> void:
+	player.set_tercera(not player.tercera)
+	Settings.tercera = player.tercera
+	Settings.apply()
+	hud.toast("Vista en tercera persona" if player.tercera else "Vista en primera persona", 1.6)
+
+
+# ------------------------------------------------------------------ animales ---
+
+## Moscas alrededor de la pila del granero (y del jugador si lleva carga) y
+## gallinas en el patio. Cada una con su cerebro (Mosca.gd, Gallina.gd).
+func _build_animales() -> void:
+	var pila := Cfg.GRANERO_POS + Vector3(0, 0, -2.7)
+	for i in 5:
+		var m: Node3D = MoscaScript.new()
+		m.casa = pila
+		m.jugador = player
+		m.zumbido = ambiente.zumbido
+		add_child(m)
+	var colores := [Color(0.96, 0.95, 0.92), Color(0.62, 0.36, 0.18), Color(0.86, 0.62, 0.34),
+		Color(0.20, 0.18, 0.18), Color(0.96, 0.95, 0.92)]
+	var gallinas: Array = []
+	for i in colores.size():
+		var g: Node3D = GallinaScript.new()
+		g.casa = Cfg.GRANERO_POS + Vector3(7.0, 0, 6.0)
+		g.radio = 4.0
+		g.jugador = player
+		g.color = colores[i]
+		add_child(g)
+		gallinas.append(g)
+	ambiente.gallinas = gallinas
+
+
+# --------------------------------------------------------------------- cesped ---
+
+## Cesped entre bancales: una franja de pradera en cada linde entre sectores
+## (el pasillo de 2,6 m que deja el margen del primer surco) y matas sueltas
+## en el fondo de cada surco. Antes era tierra pelada de lado a lado.
+func _build_cesped(rng: RandomNumberGenerator, half: float) -> void:
+	var libre := 2.0 * (Field.MARGEN - Field.CABALLON_ANCHO * 0.5) - 0.2
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for k in Cfg.GRID + 1:
+		var c := -half + k * Cfg.SECTOR_SIZE
+		var a := c - libre * 0.5
+		var b := c + libre * 0.5
+		# Franja en X (a lo largo de Z) y en Z (a lo largo de X), a alturas
+		# distintas para que el cruce no parpadee.
+		for q: Array in [[Vector3(a, 0.010, -half), Vector3(b, 0.010, -half), Vector3(b, 0.010, half), Vector3(a, 0.010, half)],
+				[Vector3(-half, 0.012, a), Vector3(half, 0.012, a), Vector3(half, 0.012, b), Vector3(-half, 0.012, b)]]:
+			for v: Vector3 in [q[0], q[2], q[1], q[0], q[3], q[2]]:
+				st.add_vertex(v)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = Assets.meadow_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.name = "Cesped"
+	add_child(mi)
+
+	# Matas: en las lindes, mas altas; en el fondo del surco, bajas y ralas.
+	var paso := (Cfg.SECTOR_SIZE - Field.MARGEN * 2.0) / float(Field.FILAS - 1)
+	var n_lindes := (Cfg.GRID + 1) * 2 * 90
+	var n_surcos := Cfg.SECTORS * (Field.FILAS - 1) * 7
+	var gmm := MultiMesh.new()
+	gmm.transform_format = MultiMesh.TRANSFORM_3D
+	gmm.mesh = _grass_mesh()
+	gmm.instance_count = n_lindes + n_surcos
+	var i := 0
+	for k in Cfg.GRID + 1:
+		var c := -half + k * Cfg.SECTOR_SIZE
+		for j in 90:
+			var t := rng.randf_range(-half, half)
+			var off := rng.randf_range(-libre * 0.45, libre * 0.45)
+			var sc := rng.randf_range(0.55, 1.0)
+			var bs := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.2), sc))
+			gmm.set_instance_transform(i, Transform3D(bs, Vector3(c + off, 0, t))); i += 1
+			sc = rng.randf_range(0.55, 1.0)
+			bs = Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.2), sc))
+			gmm.set_instance_transform(i, Transform3D(bs, Vector3(t, 0, c + off))); i += 1
+	for s in Cfg.SECTORS:
+		var o := Cfg.sector_center(s) - Vector3(Cfg.SECTOR_SIZE, 0, Cfg.SECTOR_SIZE) * 0.5
+		for f in Field.FILAS - 1:
+			var z := Field.fila_z(f) + paso * 0.5
+			for j in 7:
+				var x := rng.randf_range(Field.MARGEN - 0.8, Cfg.SECTOR_SIZE - Field.MARGEN + 0.8)
+				var sc := rng.randf_range(0.30, 0.55)
+				var bs := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc))
+				gmm.set_instance_transform(i, Transform3D(bs, o + Vector3(x, 0, z + rng.randf_range(-0.18, 0.18)))); i += 1
+	var gi := MultiMeshInstance3D.new()
+	gi.multimesh = gmm
+	gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gi.name = "CespedMatas"
+	add_child(gi)

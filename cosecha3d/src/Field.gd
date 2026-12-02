@@ -28,7 +28,7 @@ const BAR_H := 0.03
 ## desordenada de cerca, que es como se ve un cultivo de verdad. Entre surco y
 ## surco queda pasillo para andar, y bajo cada fila corre un caballon de tierra.
 const FILAS := 10                  ## surcos por sector
-const POR_FILA := 10               ## plantas por surco
+const POR_FILA := 14               ## plantas por surco (eran 10: el surco se veia ralo)
 const MARGEN := 1.9                ## del borde del sector al primer surco
 const CABALLON_ANCHO := 0.95
 const CABALLON_ALTO := 0.115
@@ -480,6 +480,22 @@ func alive_mask() -> PackedByteArray:
 
 
 func apply_mask(mask: PackedByteArray) -> void:
+	# Partida de antes de los 14 por surco (100 por sector): se conserva lo
+	# recogido de cada sector en proporcion, en vez de replantarlo todo
+	# con los sectores marcados como acabados.
+	const VIEJO := 100
+	if mask.size() == Cfg.SECTORS * VIEJO / 8 and Cfg.CROPS_PER_SECTOR != VIEJO:
+		for s in Cfg.SECTORS:
+			var h := 0
+			for k in VIEJO:
+				var oid := s * VIEJO + k
+				if (mask[oid >> 3] & (1 << (oid & 7))) == 0:
+					h += 1
+			var muertas := roundi(float(h) / VIEJO * Cfg.CROPS_PER_SECTOR)
+			for k in Cfg.CROPS_PER_SECTOR:
+				crop_alive[s * Cfg.CROPS_PER_SECTOR + k] = 0 if k < muertas else 1
+		_refill_from_alive()
+		return
 	if mask.size() != Cfg.CROPS_TOTAL / 8:
 		push_warning("mascara de tamano inesperado: %d" % mask.size())
 		return

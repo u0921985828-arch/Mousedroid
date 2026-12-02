@@ -26,12 +26,61 @@ const SKINS := [
 
 ## Personaje: lo que se ve de el en primera persona (mano y antebrazo).
 ## La piel es libre; manga y guante se compran con monedas o salen en la ruleta.
+## El personaje es un conejo granjero: la "piel" es su pelaje.
 const PIELES := [
-	{ "name": "Clara",    "color": Color(0.96, 0.80, 0.66) },
-	{ "name": "Dorada",   "color": Color(0.92, 0.72, 0.56) },
-	{ "name": "Canela",   "color": Color(0.76, 0.54, 0.38) },
-	{ "name": "Morena",   "color": Color(0.56, 0.38, 0.26) },
-	{ "name": "Oscura",   "color": Color(0.36, 0.24, 0.17) },
+	{ "name": "Nieve",     "color": Color(0.96, 0.95, 0.92) },
+	{ "name": "Canela",    "color": Color(0.88, 0.68, 0.46) },
+	{ "name": "Gris",      "color": Color(0.64, 0.64, 0.68) },
+	{ "name": "Chocolate", "color": Color(0.48, 0.32, 0.21) },
+	{ "name": "Carbon",    "color": Color(0.24, 0.23, 0.25) },
+]
+const CAMISETAS := [
+	{ "name": "Cuadros",  "color": Color(0.84, 0.24, 0.22), "cost": 0 },
+	{ "name": "Blanca",   "color": Color(0.95, 0.95, 0.93), "cost": 60 },
+	{ "name": "Mostaza",  "color": Color(0.94, 0.72, 0.16), "cost": 120 },
+	{ "name": "Menta",    "color": Color(0.46, 0.84, 0.66), "cost": 180 },
+	{ "name": "Cielo",    "color": Color(0.42, 0.66, 0.96), "cost": 260 },
+	{ "name": "Uva",      "color": Color(0.56, 0.32, 0.72), "cost": 380 },
+]
+const PETOS := [
+	{ "name": "Vaquero",  "color": Color(0.28, 0.42, 0.66), "cost": 0 },
+	{ "name": "Pana",     "color": Color(0.58, 0.40, 0.22), "cost": 100 },
+	{ "name": "Oliva",    "color": Color(0.40, 0.46, 0.24), "cost": 160 },
+	{ "name": "Rojo",     "color": Color(0.74, 0.18, 0.16), "cost": 240 },
+	{ "name": "Rosa",     "color": Color(0.96, 0.56, 0.70), "cost": 340 },
+]
+const BOTAS := [
+	{ "name": "Barro",    "color": Color(0.36, 0.24, 0.14), "cost": 0 },
+	{ "name": "Verdes",   "color": Color(0.22, 0.52, 0.28), "cost": 80 },
+	{ "name": "Amarillas","color": Color(0.98, 0.80, 0.16), "cost": 150 },
+	{ "name": "Negras",   "color": Color(0.12, 0.12, 0.13), "cost": 220 },
+]
+## kind: forma que dibuja Personaje.gd.
+const SOMBREROS := [
+	{ "name": "Ninguno",  "kind": "",        "color": Color(0.80, 0.80, 0.80), "cost": 0 },
+	{ "name": "Paja",     "kind": "paja",    "color": Color(0.93, 0.78, 0.36), "cost": 0 },
+	{ "name": "Gorra",    "kind": "gorra",   "color": Color(0.90, 0.30, 0.18), "cost": 140 },
+	{ "name": "Pañuelo",  "kind": "panuelo", "color": Color(0.30, 0.56, 0.92), "cost": 200 },
+	{ "name": "Casco",    "kind": "casco",   "color": Color(0.98, 0.80, 0.12), "cost": 320 },
+	{ "name": "Copa",     "kind": "copa",    "color": Color(0.16, 0.15, 0.17), "cost": 600 },
+]
+const OJOS := [
+	{ "name": "Negros",   "color": Color(0.08, 0.07, 0.07) },
+	{ "name": "Avellana", "color": Color(0.46, 0.30, 0.14) },
+	{ "name": "Azules",   "color": Color(0.22, 0.50, 0.90) },
+	{ "name": "Verdes",   "color": Color(0.24, 0.62, 0.34) },
+	{ "name": "Rubi",     "color": Color(0.80, 0.16, 0.22) },
+]
+## Mechon de pelo sobre la frente, entre las orejas.
+const PELOS := [
+	{ "name": "Liso",     "kind": "",        "color": Color(0.80, 0.80, 0.80) },
+	{ "name": "Mechon",   "kind": "mechon",  "color": Color(0.80, 0.80, 0.80) },
+	{ "name": "Cresta",   "kind": "cresta",  "color": Color(0.80, 0.80, 0.80) },
+	{ "name": "Rizos",    "kind": "rizos",   "color": Color(0.80, 0.80, 0.80) },
+]
+const BIGOTES := [
+	{ "name": "Con bigotes", "color": Color(0.95, 0.95, 0.95) },
+	{ "name": "Sin bigotes", "color": Color(0.80, 0.80, 0.80) },
 ]
 const MANGAS := [
 	{ "name": "Vaquera",  "color": Color(0.30, 0.42, 0.60), "cost": 0 },
@@ -71,6 +120,14 @@ var ropa := 1 | (1 << 8)            ## bits 0..7 mangas, 8..15 guantes compradas
 var spin_day := -1                  ## dia local de la ultima tirada
 var racha := 0                      ## dias seguidos tirando
 var tirada_extra := false           ## "Otra" concede una tirada mas hoy
+var camiseta := 0
+var peto := 0
+var botas := 0
+var sombrero := 1
+var ojos := 0
+var pelo := 1
+var bigote := 0
+var ropa2 := 1 | (1 << 8) | (1 << 16) | 3 << 24   ## bits: camisetas 0-7, petos 8-15, botas 16-23, sombreros 24-31
 
 
 func _ready() -> void:
@@ -158,6 +215,9 @@ func reset() -> void:
 	spin_day = -1
 	racha = 0
 	tirada_extra = false
+	camiseta = 0; peto = 0; botas = 0; sombrero = 1
+	ojos = 0; pelo = 1; bigote = 0
+	ropa2 = 1 | (1 << 8) | (1 << 16) | 3 << 24
 	changed.emit()
 
 
@@ -178,6 +238,11 @@ func to_bytes() -> PackedByteArray:
 	buf.append_array(d)
 	buf.append(mini(racha, 255))
 	buf.append(1 if tirada_extra else 0)
+	# Desde el conejo: ropa entera, sombrero y cara.
+	for v in [camiseta, peto, botas, sombrero, ojos, pelo, bigote]:
+		buf.append(v)
+	var m := PackedByteArray(); m.resize(4); m.encode_u32(0, ropa2)
+	buf.append_array(m)
 	return buf
 
 
@@ -198,27 +263,108 @@ func from_bytes(buf: PackedByteArray) -> void:
 		spin_day = buf.decode_s32(o + 5)
 		racha = buf[o + 9]
 		tirada_extra = buf[o + 10] == 1
+	if buf.size() >= o + 22:
+		camiseta = clampi(buf[o + 11], 0, CAMISETAS.size() - 1)
+		peto = clampi(buf[o + 12], 0, PETOS.size() - 1)
+		botas = clampi(buf[o + 13], 0, BOTAS.size() - 1)
+		sombrero = clampi(buf[o + 14], 0, SOMBREROS.size() - 1)
+		ojos = clampi(buf[o + 15], 0, OJOS.size() - 1)
+		pelo = clampi(buf[o + 16], 0, PELOS.size() - 1)
+		bigote = clampi(buf[o + 17], 0, BIGOTES.size() - 1)
+		ropa2 = buf.decode_u32(o + 18) | 1 | (1 << 8) | (1 << 16) | 3 << 24
 	changed.emit()
 
 
 # ------------------------------------------------------------------ personaje ---
 
 ## kind: "manga" o "guante".
+## Todo lo que se elige del personaje, en el orden de la pestaña.
+const TIPOS := ["piel", "ojos", "pelo", "bigote", "sombrero", "camiseta", "peto", "botas", "manga", "guante"]
+const TIPO_NOMBRE := { "piel": "Pelaje", "ojos": "Ojos", "pelo": "Pelo", "bigote": "Bigotes",
+	"sombrero": "Sombrero", "camiseta": "Camiseta", "peto": "Peto", "botas": "Botas",
+	"manga": "Manga", "guante": "Guantes" }
+
+
+func catalogo(kind: String) -> Array:
+	match kind:
+		"piel": return PIELES
+		"ojos": return OJOS
+		"pelo": return PELOS
+		"bigote": return BIGOTES
+		"sombrero": return SOMBREROS
+		"camiseta": return CAMISETAS
+		"peto": return PETOS
+		"botas": return BOTAS
+		"manga": return MANGAS
+		"guante": return GUANTES
+	return []
+
+
+func actual(kind: String) -> int:
+	match kind:
+		"piel": return piel
+		"ojos": return ojos
+		"pelo": return pelo
+		"bigote": return bigote
+		"sombrero": return sombrero
+		"camiseta": return camiseta
+		"peto": return peto
+		"botas": return botas
+		"manga": return manga
+		"guante": return guante
+	return 0
+
+
+## Precio en monedas; 0 = de serie o libre (cara, pelaje).
+func coste(kind: String, i: int) -> int:
+	var item: Dictionary = catalogo(kind)[i]
+	return int(item.get("cost", 0))
+
+
+## Bit de compra de cada prenda; -1 = no se compra (libre).
+func _bit(kind: String, i: int) -> Array:
+	match kind:
+		"manga": return [0, i]
+		"guante": return [0, 8 + i]
+		"camiseta": return [1, i]
+		"peto": return [1, 8 + i]
+		"botas": return [1, 16 + i]
+		"sombrero": return [1, 24 + i]
+	return [-1, 0]
+
+
 func owns_ropa(kind: String, i: int) -> bool:
-	var bit := i if kind == "manga" else 8 + i
-	return (ropa >> bit) & 1 == 1
+	var b := _bit(kind, i)
+	match int(b[0]):
+		0: return (ropa >> int(b[1])) & 1 == 1
+		1: return (ropa2 >> int(b[1])) & 1 == 1
+	return true
 
 
 func unlock_ropa(kind: String, i: int) -> void:
-	ropa |= 1 << (i if kind == "manga" else 8 + i)
+	var b := _bit(kind, i)
+	match int(b[0]):
+		0: ropa |= 1 << int(b[1])
+		1: ropa2 |= 1 << int(b[1])
 	changed.emit()
 
 
 func set_ropa(kind: String, i: int) -> void:
+	var n := catalogo(kind).size()
+	if n == 0:
+		return
+	i = clampi(i, 0, n - 1)
 	match kind:
-		"piel": piel = clampi(i, 0, PIELES.size() - 1)
-		"manga": manga = clampi(i, 0, MANGAS.size() - 1)
-		"guante": guante = clampi(i, 0, GUANTES.size() - 1)
+		"piel": piel = i
+		"ojos": ojos = i
+		"pelo": pelo = i
+		"bigote": bigote = i
+		"sombrero": sombrero = i
+		"camiseta": camiseta = i
+		"peto": peto = i
+		"botas": botas = i
+		"manga": manga = i
+		"guante": guante = i
 	changed.emit()
 
 
@@ -238,12 +384,11 @@ func mano_color() -> Color:
 ## Primera prenda que aun no tienes (mangas y luego guantes), o "" si las
 ## tienes todas. Es el premio "Ropa" de la ruleta.
 func ropa_sorpresa() -> Array:
-	for i in MANGAS.size():
-		if not owns_ropa("manga", i):
-			return ["manga", i]
-	for i in GUANTES.size():
-		if not owns_ropa("guante", i):
-			return ["guante", i]
+	for kind in ["sombrero", "camiseta", "peto", "botas", "manga", "guante"]:
+		var lista := catalogo(kind)
+		for i in lista.size():
+			if not owns_ropa(kind, i):
+				return [kind, i]
 	return []
 
 

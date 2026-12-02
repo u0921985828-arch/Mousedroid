@@ -230,16 +230,37 @@ func _go() -> void:
 	await _shot("16-taller-granja")
 	m.hud.set_shop(false, m.money, m.player.tool_level)
 
-	# 17. Personaje en el taller (abajo del todo de Mejoras).
-	Progreso.unlock_ropa("manga", 3); Progreso.set_ropa("manga", 3)
+	# 17. Pestaña Conejo con su vista previa, y la ropa abajo.
 	Progreso.unlock_ropa("guante", 3); Progreso.set_ropa("guante", 3)
+	Progreso.set_ropa("ojos", 2)
 	m.player.tool_view.refresh_skin()
 	m.hud.set_shop(true, m.money, m.player.tool_level)
-	m.hud._open_tab(1)
-	await _shot("17-personaje-arriba")
-	m.hud._tab_pages[1].scroll_vertical = 100000
-	await _shot("17b-personaje")
+	m.hud._open_tab(2)
+	await _shot("17-conejo", 10)
+	m.hud._tab_pages[2].scroll_vertical = 100000
+	await _shot("17b-conejo-ropa", 6)
 	m.hud.set_shop(false, m.money, m.player.tool_level)
+
+	# 17c. Tercera persona: quieto, recogiendo, con otro sombrero y andando.
+	m.player.set_tool(2, false)
+	m.player.set_tercera(true)
+	_aim(Vector3(-20.0, 0, 30.0), PI * 0.80, -0.22)
+	await _shot("17c-tercera-quieto", 40)
+	m.player.holding = true
+	await _shot("17d-tercera-recogiendo", 40)
+	m.player.holding = false
+	Progreso.unlock_ropa("sombrero", 4); Progreso.set_ropa("sombrero", 4)
+	Progreso.unlock_ropa("camiseta", 4); Progreso.set_ropa("camiseta", 4)
+	Progreso.unlock_ropa("botas", 2); Progreso.set_ropa("botas", 2)
+	Progreso.set_ropa("piel", 1); Progreso.set_ropa("pelo", 3)
+	m.hud.move_vec = Vector2(0, 1)          # Main copia el del HUD cada fotograma
+	for k in 30:
+		await get_tree().physics_frame
+	await _shot("17e-tercera-andando", 4)
+	m.hud.move_vec = Vector2.ZERO
+	m.player.set_tercera(false)
+	for k in 40:
+		await get_tree().process_frame
 
 	# 18. Atrezzo en la franja sur, con la mano enguantada en primer plano.
 	m.player.set_tool(2, false)
@@ -249,6 +270,15 @@ func _go() -> void:
 	m.hud.update_combo(0)
 	_aim(Vector3(48.0, 0, 50.0), PI * 0.75, -0.08)
 	await _shot("18b-atrezzo-esquina", 6)
+
+	# 18c. Gallinas del patio y moscas de la pila, en tercera persona.
+	m.player.set_tercera(true)
+	var gc := Cfg.GRANERO_POS + Vector3(7.0, 0, 6.0)
+	_aim(gc + Vector3(0.0, 0, 6.5), 0.0, -0.30)
+	await _shot("18c-gallinas", 60)
+	m.player.set_tercera(false)
+	for k in 30:
+		await get_tree().process_frame
 
 	# 19. Ruleta diaria: cerrada (boton naranja), abierta y girando.
 	Progreso.spin_day = -1

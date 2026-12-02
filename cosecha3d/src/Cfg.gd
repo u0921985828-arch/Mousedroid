@@ -17,7 +17,7 @@ static func sun_rotation() -> Vector3:
 
 const SECTOR_SIZE := 20.0             ## metros de lado de un sector
 const FIELD_SIZE := GRID * SECTOR_SIZE
-const CROPS_PER_SECTOR := 100
+const CROPS_PER_SECTOR := 140         ## 10 surcos de 14
 const CROPS_TOTAL := SECTORS * CROPS_PER_SECTOR   ## 3600
 
 ## Celda de la rejilla espacial. Con 2.5 m salen 8x8 celdas por sector, y la
@@ -234,6 +234,7 @@ func _setup_input() -> void:
 		"tienda": [KEY_TAB],
 		"calidad": [KEY_F5],
 		"pausa": [KEY_ESCAPE],
+		"vista": [KEY_V],
 	}
 	for action: String in m:
 		if not InputMap.has_action(action):

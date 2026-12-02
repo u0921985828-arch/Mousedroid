@@ -48,6 +48,7 @@ signal buy_skin(index: int)
 signal buy_machine(index: int)
 signal buy_planta(index: int)
 signal ruleta_pressed()
+signal vista_pressed()
 signal buy_ropa(kind: String, index: int)
 
 # --- paleta "equipo de campo" (sale de los materiales del juego) ---
@@ -94,9 +95,10 @@ const JOY_R := 86.0
 const RUN_OUT := 1.35           ## hasta donde se aleja el dedo antes de arrastrar el aro
 
 ## Pestanas de la hoja lateral.
-enum Tab { HERRAMIENTAS, MEJORAS, GRANJA, SEMILLERO, AJUSTES }
-const TAB_NOMBRES := ["Herramientas", "Mejoras", "Granja", "Semillero", "Ajustes"]
-const TAB_ICONOS := ["llave", "mejora", "tractor", "semilla", "ajustes"]
+enum Tab { HERRAMIENTAS, MEJORAS, CONEJO, GRANJA, SEMILLERO, AJUSTES }
+const TAB_NOMBRES := ["Herramientas", "Mejoras", "Conejo", "Granja", "Semillero", "Ajustes"]
+const TAB_ICONOS := ["llave", "mejora", "conejo", "tractor", "semilla", "ajustes"]
+const PersonajeScript := preload("res://src/Personaje.gd")
 
 ## Modo dedo (true) o teclado/raton/mando (false). Ver cabecera.
 var touch_mode := false
@@ -169,6 +171,9 @@ var _branch_rows: Array[Dictionary] = []
 var _skin_btns: Array[Button] = []
 var _ropa_btns: Array[Dictionary] = []   ## {btn, kind, i}
 var _swatch_cache := {}
+var _prev_vp: SubViewport
+var _prev_pj: Node3D
+var _btn_vista: Button
 var _farm_title: Label
 var _farm_sub: Label
 var _farm_bar: Control
@@ -657,6 +662,21 @@ func _build_top() -> void:
 
 	# Ruleta diaria: blanca cuando ya has tirado, naranja y con punto cuando
 	# hay tirada pendiente. Va antes del Taller: es lo primero que se mira.
+	# Vista: primera o tercera persona (tecla V). Solo icono: la barra no da para mas.
+	_btn_vista = _btn("", "secondary", "ojo", BARRA_H)
+	_btn_vista.name = "BotonVista"
+	_btn_vista.focus_mode = Control.FOCUS_NONE
+	_btn_vista.tooltip_text = "Primera / tercera persona (V)"
+	_btn_vista.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tsize(_btn_vista, Vector2(BARRA_H, BARRA_H), Vector2(48, 48))
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		var vs := _btn_vista.get_theme_stylebox(st) as StyleBoxFlat
+		vs.set_corner_radius_all(RADIO)
+		vs.content_margin_left = 6; vs.content_margin_right = 6
+		vs.shadow_color = SHADOW; vs.shadow_size = 8; vs.shadow_offset = Vector2(0, 2)
+	_btn_vista.pressed.connect(func() -> void: vista_pressed.emit())
+	right.add_child(_btn_vista)
+
 	_btn_ruleta = _btn("Ruleta", "secondary", "ruleta", BARRA_H)
 	_btn_ruleta.name = "BotonRuleta"
 	_btn_ruleta.focus_mode = Control.FOCUS_NONE
@@ -1026,6 +1046,7 @@ func _build_panel() -> void:
 	pages.add_child(_fade)
 	_build_tools(_page(Tab.HERRAMIENTAS))
 	_build_upgrades(_page(Tab.MEJORAS))
+	_build_conejo(_page(Tab.CONEJO))
 	_build_farm(_page(Tab.GRANJA))
 	_build_seeds(_page(Tab.SEMILLERO))
 	_build_options(_page(Tab.AJUSTES))
@@ -1125,6 +1146,7 @@ func _open_tab(t: int) -> void:
 	match t:
 		Tab.HERRAMIENTAS: _refresh_tools()
 		Tab.MEJORAS: _refresh_upgrades()
+		Tab.CONEJO: _refresh_ropa(_money_v)
 		Tab.GRANJA: _refresh_farm_rows()
 		Tab.AJUSTES:
 			_refresh_options()
@@ -1522,20 +1544,55 @@ func _build_upgrades(col: VBoxContainer) -> void:
 		grid.add_child(sb)
 		_skin_btns.append(sb)
 
-	# Personaje: piel (libre), manga y guante. Se ven en la mano y el antebrazo.
-	for grupo in [["piel", "Personaje · piel", Progreso.PIELES],
-			["manga", "Personaje · manga", Progreso.MANGAS],
-			["guante", "Personaje · guante", Progreso.GUANTES]]:
-		col.add_child(_section(grupo[1]))
+
+
+
+## Pestaña del conejo: vista previa que gira y todo lo que se elige de el.
+func _build_conejo(col: VBoxContainer) -> void:
+	var svc := SubViewportContainer.new()
+	svc.stretch = true
+	svc.custom_minimum_size = Vector2(0, 230)
+	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(svc)
+	_prev_vp = SubViewport.new()
+	_prev_vp.own_world_3d = true
+	_prev_vp.transparent_bg = true
+	_prev_vp.msaa_3d = Viewport.MSAA_4X
+	_prev_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	svc.add_child(_prev_vp)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.92, 0.92, 0.96)
+	env.ambient_light_energy = 0.55
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_white = 2.4
+	var we := WorldEnvironment.new()
+	we.environment = env
+	_prev_vp.add_child(we)
+	var luz := DirectionalLight3D.new()
+	luz.rotation = Vector3(-0.75, 0.55, 0)
+	luz.light_energy = 1.25
+	_prev_vp.add_child(luz)
+	var cam := Camera3D.new()
+	cam.position = Vector3(0, 1.22, 4.6)
+	cam.fov = 34.0
+	_prev_vp.add_child(cam)
+	cam.look_at(Vector3(0, 1.05, 0))
+	_prev_pj = PersonajeScript.new()
+	_prev_pj.rotation.y = PI            # de cara a la camara
+	_prev_vp.add_child(_prev_pj)
+
+	for kind: String in Progreso.TIPOS:
+		col.add_child(_section(Progreso.TIPO_NOMBRE[kind]))
 		var gr := GridContainer.new()
-		gr.columns = 3 if grupo[0] != "piel" else 5
+		gr.columns = 5 if kind in ["piel", "ojos"] else 3
 		gr.add_theme_constant_override("h_separation", 6)
 		gr.add_theme_constant_override("v_separation", 6)
 		gr.mouse_filter = Control.MOUSE_FILTER_PASS
 		col.add_child(gr)
-		var lista: Array = grupo[2]
+		var lista: Array = Progreso.catalogo(kind)
 		for k in lista.size():
-			var kind: String = grupo[0]
 			var idx := k
 			var rb := _btn("", "secondary", "", 46)
 			_tsize(rb, Vector2(0, 46), Vector2(0, 56))
@@ -1546,7 +1603,6 @@ func _build_upgrades(col: VBoxContainer) -> void:
 			rb.pressed.connect(func() -> void: buy_ropa.emit(kind, idx))
 			gr.add_child(rb)
 			_ropa_btns.append({ "btn": rb, "kind": kind, "i": k })
-
 
 ## Muestra de color redonda con filo, para los botones de ropa. Cacheada.
 func _swatch(c: Color, vacio := false) -> ImageTexture:
@@ -1610,7 +1666,6 @@ func _refresh_upgrades() -> void:
 		else:
 			_set_action(b, "buy" if money >= bc else "poor", bc)
 			_row_state(rs, "")
-	_refresh_ropa(money)
 	for k in _skin_btns.size():
 		var sb := _skin_btns[k]
 		var sk: Dictionary = Progreso.SKINS[k]
@@ -1651,26 +1706,17 @@ func _refresh_ropa(money: int) -> void:
 		var rb: Button = d["btn"]
 		var kind: String = d["kind"]
 		var i: int = d["i"]
-		var item: Dictionary
-		var puesto := false
-		var tiene := true
-		var cost := 0
-		match kind:
-			"piel":
-				item = Progreso.PIELES[i]; puesto = Progreso.piel == i
-			"manga":
-				item = Progreso.MANGAS[i]; puesto = Progreso.manga == i
-				tiene = Progreso.owns_ropa("manga", i); cost = int(item["cost"])
-			_:
-				item = Progreso.GUANTES[i]; puesto = Progreso.guante == i
-				tiene = Progreso.owns_ropa("guante", i); cost = int(item["cost"])
+		var item: Dictionary = Progreso.catalogo(kind)[i]
+		var puesto := Progreso.actual(kind) == i
+		var tiene := Progreso.owns_ropa(kind, i)
+		var cost := Progreso.coste(kind, i)
 		var c: Color = item["color"]
-		var vacio := kind == "guante" and i == 0
+		var vacio := (kind == "guante" or kind == "sombrero" or kind == "pelo") and i == 0
 		rb.icon = _swatch(Progreso.piel_color() if vacio else c, vacio)
 		_style_btn(rb, "secondary")
 		rb.remove_theme_color_override("font_disabled_color")
 		var nom := String(item["name"])
-		if kind == "piel":
+		if kind == "piel" or kind == "ojos":
 			rb.text = nom
 			rb.alignment = HORIZONTAL_ALIGNMENT_CENTER
 			rb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1681,11 +1727,11 @@ func _refresh_ropa(money: int) -> void:
 			on.set_border_width_all(2); on.border_color = ORANGE
 			rb.add_theme_stylebox_override("disabled", on)
 			rb.add_theme_color_override("font_disabled_color", ORANGE_DK)
-			if kind != "piel":
+			if not kind in ["piel", "ojos"]:
 				rb.text = "%s\nen uso" % nom
 			rb.disabled = true
 		elif tiene:
-			if kind != "piel":
+			if not kind in ["piel", "ojos"]:
 				rb.text = "%s\nponer" % nom
 			rb.disabled = false
 		else:
@@ -1767,6 +1813,8 @@ func _build_options(col: VBoxContainer) -> void:
 		Settings.invert_y = not Settings.invert_y; Settings.apply())])
 	_opt_row(col, "Controles para zurdos", [_switch("lefty", func() -> void:
 		Settings.lefty = not Settings.lefty; Settings.apply())])
+	_opt_row(col, "Vista en tercera persona", [_switch("tp", func() -> void:
+		vista_pressed.emit())])
 
 	col.add_child(_section("Lectura"))
 	var tx := _btn("", "secondary", "", 30); _tsize(tx, Vector2(104, 30), Vector2(116, 48))
@@ -1859,7 +1907,7 @@ func _set_switch(key: String, on: bool) -> void:
 const AYUDA_PC := [
 	["Mirar", "Ratón"], ["Moverse", "W A S D"], ["Correr", "Mayús"],
 	["Recoger", "Clic izq. · E · Espacio"], ["Vaciar en el granero", "Q"],
-	["Plantar granero", "F"], ["Taller", "Tab"], ["Pestañas", "1 2 3 4"],
+	["Plantar granero", "F"], ["Taller", "Tab"], ["Pestañas", "1 2 3 4 5 6"], ["Vista 1.ª / 3.ª persona", "V"],
 	["Soltar ratón · menú", "Esc"],
 	["Mando", "Sticks · L3 correr · A/RT recoger · X vaciar · Y taller · LB/RB pestañas"],
 ]
@@ -1870,6 +1918,7 @@ const AYUDA_DEDO := [
 	["Recoger", "Mantén el disco naranja; puedes andar a la vez"],
 	["Vaciar", "Aparece junto al granero"],
 	["Menús", "Botón Taller, arriba a la derecha"],
+	["Vista", "Botón del ojo: primera o tercera persona"],
 ]
 
 
@@ -1903,6 +1952,7 @@ func _refresh_options() -> void:
 	_set_switch("iy", Settings.invert_y)
 	_set_switch("cb", Settings.colorblind)
 	_set_switch("rm", Settings.reduce_motion)
+	_set_switch("tp", Settings.tercera)
 	if _opt_btns.has("txt"):
 		_opt_btns["txt"].text = {1.0: "Normal", 1.25: "Grande", 1.5: "Muy grande"}.get(Settings.text_scale, "Normal")
 	if _opt_btns.has("q"): _opt_btns["q"].text = Quality.tier_name()
@@ -1911,7 +1961,7 @@ func _refresh_options() -> void:
 # ------------------------------------------------- API usada por Main ---
 
 func shop_visible() -> bool:
-	return _panel.visible and (_tab == Tab.HERRAMIENTAS or _tab == Tab.MEJORAS or _tab == Tab.GRANJA)
+	return _panel.visible and (_tab == Tab.HERRAMIENTAS or _tab == Tab.MEJORAS or _tab == Tab.CONEJO or _tab == Tab.GRANJA)
 
 
 func farm_visible() -> bool:
@@ -2379,6 +2429,9 @@ func update_tool(nm: String) -> void:
 
 
 func _process(dt: float) -> void:
+	if _prev_pj and _panel.visible and _tab == Tab.CONEJO:
+		_prev_pj.rotation.y += dt * 0.55
+		_prev_pj.call("animar", dt, 0.0, false, true, 0.0)
 	_ret_hot = move_toward(_ret_hot, 0.0, dt * 3.4)
 	_reticle.queue_redraw()
 	# Registro: cada aviso se apaga en sus ultimas 0,4 s y luego se retira.

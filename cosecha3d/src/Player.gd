@@ -7,6 +7,8 @@ class_name Player
 ## input_look y holding. Asi el mismo jugador vale para raton, teclado y dedo
 ## sin ramas por plataforma repartidas por el codigo.
 
+const PersonajeScript := preload("res://src/Personaje.gd")
+
 signal picked(n: int, world_pos: Vector3)
 signal load_changed(now: int, cap: int)
 
@@ -22,6 +24,13 @@ var load_now := 0
 
 var cam: Camera3D
 var tool_view: ToolView
+var personaje: Node3D                    ## el conejo: entero en tercera, sombra en primera
+var tercera := false                     ## vista en tercera persona
+var _tp := 0.0                           ## 0 primera .. 1 tercera (transicion suave)
+var _ray: PhysicsRayQueryParameters3D
+
+## Camara de tercera: por encima del hombro derecho, detras y algo alta.
+const TERCERA_OFF := Vector3(0.62, 0.42, 3.1)
 
 var _yaw := 0.0
 var _pitch := -0.12
@@ -51,6 +60,26 @@ func _ready() -> void:
 	tool_view.name = "Herramienta"
 	cam.add_child(tool_view)
 
+	personaje = PersonajeScript.new()
+	personaje.name = "Conejo"
+	add_child(personaje)
+	tool_view.personaje = personaje
+	_ray = PhysicsRayQueryParameters3D.new()
+	_ray.exclude = [get_rid()]
+	Progreso.changed.connect(_herr_personaje)
+	set_tercera(Settings.tercera)
+
+
+## Cambia de vista. La sombra del conejo se ve siempre.
+func set_tercera(on: bool) -> void:
+	tercera = on
+	tool_view.set_tercera(on)
+	personaje.call("solo_sombra", not on)
+
+
+func _herr_personaje() -> void:
+	personaje.call("poner_herramienta", tool_view.modelo_suelto(tool_level))
+
 
 func tool_data() -> Dictionary:
 	return Cfg.TOOLS[tool_level]
@@ -63,6 +92,7 @@ func capacity() -> int:
 func set_tool(lv: int, animate := true) -> void:
 	tool_level = clampi(lv, 0, Cfg.TOOLS.size() - 1)
 	tool_view.set_level(tool_level, animate)
+	_herr_personaje()
 	load_changed.emit(load_now, capacity())
 
 
@@ -106,7 +136,9 @@ func _process(dt: float) -> void:
 	_prev_vel = velocity
 	tool_view.drag(acc)
 	var sp := Vector2(velocity.x, velocity.z).length() / Cfg.RUN_SPEED
-	tool_view.tick(dt, clampf(sp, 0, 1), harvesting() and load_now < capacity(), is_on_floor())
+	var usando := harvesting() and load_now < capacity()
+	tool_view.tick(dt, clampf(sp, 0, 1), usando, is_on_floor())
+	personaje.call("animar", dt, clampf(sp, 0, 1), usando, is_on_floor(), _pitch)
 	_camera_bob(dt, sp)
 
 
@@ -213,9 +245,28 @@ static func confine(p: Vector3) -> Vector3:
 	return p
 
 
+## Desplazamiento de la camara de tercera, en el marco del jugador: orbita
+## con la mirada vertical y se acerca si una pared se mete por medio.
+func _tercera_off() -> Vector3:
+	var off := Basis(Vector3.RIGHT, _pitch) * TERCERA_OFF
+	var cabeza := global_transform * _cam_base
+	var quiere := global_transform * (_cam_base + off)
+	quiere.y = maxf(quiere.y, 0.35)
+	_ray.from = cabeza
+	_ray.to = quiere
+	var hit := get_world_3d().direct_space_state.intersect_ray(_ray)
+	if not hit.is_empty():
+		quiere = cabeza + ((hit["position"] as Vector3) - cabeza) * 0.85
+	return global_transform.basis.inverse() * (quiere - cabeza)
+
+
 func _camera_bob(dt: float, speed01: float) -> void:
-	if Settings.reduce_motion:
-		cam.position = _cam_base
+	_tp = move_toward(_tp, 1.0 if tercera else 0.0, dt * 3.5)
+	var tp := _tp * _tp * (3.0 - 2.0 * _tp)
+	var off := _tercera_off() * tp if tp > 0.0 else Vector3.ZERO
+	if Settings.reduce_motion or tp > 0.5:
+		# En tercera el bob lo pone el conejo, no la camara.
+		cam.position = _cam_base + off
 		cam.rotation.z = 0.0
 		_landed_kick = 0.0
 		return
@@ -225,7 +276,7 @@ func _camera_bob(dt: float, speed01: float) -> void:
 	# Vertical al doble de frecuencia que el lateral: es como anda la gente.
 	var y := absf(sin(_bob)) * 0.028 * speed01 - _landed_kick
 	var x := cos(_bob) * 0.022 * speed01
-	cam.position = _cam_base + Vector3(x, y, 0)
+	cam.position = _cam_base + off + Vector3(x, y, 0) * (1.0 - tp)
 	cam.rotation.z = -cos(_bob) * 0.011 * speed01
 
 
@@ -252,7 +303,8 @@ func _harvest(dt: float) -> void:
 	if want <= 0:
 		return
 
-	var origin := cam.global_position
+	# Desde la cabeza, no desde la camara: en tercera la camara va detras.
+	var origin := global_transform * _cam_base
 	var fwd := -cam.global_transform.basis.z
 	var ids := field.query_cone(origin, fwd, Progreso.stat(tool_level, "range"), Progreso.stat(tool_level, "cone"), want)
 	var n := 0

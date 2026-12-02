@@ -16,6 +16,8 @@ const FLY_SLOTS := 48
 const FLY_TIME := 0.42
 
 var level := 0
+var personaje: Node3D                   ## en tercera persona las zanahorias vuelan a su mano
+var _tercera := false
 var nozzle := Vector3(0, 0, -0.45)      ## boca de la herramienta, local
 
 var _model: Node3D
@@ -276,7 +278,7 @@ func _box_bisel(s: Vector3, b: float) -> Mesh:
 	return Build.caja_bisel(s, b)
 
 
-func _build_model(lv: int) -> Node3D:
+func _build_model(lv: int, con_brazo := true) -> Node3D:
 	var root := Node3D.new()
 	var A := Assets
 	var mk := Marker3D.new()
@@ -317,7 +319,7 @@ func _build_model(lv: int) -> Node3D:
 			root.add_child(_mi(ring, A.metal_mat, Vector3(0, 0.006, -0.258), Vector3(PI / 2, 0, 0)))
 			root.add_child(_mi(_cyl(0.018, 0.100, 8), A.plastic_mat, Vector3(0, -0.058, 0.095), Vector3(0.30, 0, 0)))
 			root.add_child(_mi(_box(Vector3(0.050, 0.026, 0.070)), A.plastic_mat, Vector3(0, 0.062, 0.030)))
-	if lv > 0:
+	if lv > 0 and con_brazo:
 		_brazo(root, lv)
 	root.add_child(mk)
 	return root
@@ -357,6 +359,7 @@ func set_level(lv: int, animate := true) -> void:
 		_model.queue_free()
 	_model = _build_model(lv)
 	add_child(_model)
+	_model.visible = not _tercera
 	_apply_skin(_model)
 	_nozzle_marker = _model.get_node("Boquilla")
 	nozzle = _nozzle_marker.position
@@ -502,8 +505,30 @@ func fling(world_pos: Vector3) -> void:
 	kick()
 
 
+## Herramienta sin brazo para la mano del personaje en tercera persona. A
+## mano limpia (nivel 0) no hay herramienta: null.
+func modelo_suelto(lv: int) -> Node3D:
+	if lv <= 0:
+		return null
+	var m := _build_model(lv, false)
+	_apply_skin(m)
+	return m
+
+
+## Tercera persona: el modelo de primera se esconde (la mano la pone el
+## personaje); el vuelo de zanahorias sigue vivo aqui y apunta a su mano.
+func set_tercera(on: bool) -> void:
+	_tercera = on
+	if _model:
+		_model.visible = not on
+	if _glow:
+		_glow.visible = not on
+
+
 func _tick_flight(dt: float) -> void:
 	var target := global_position
+	if _tercera and personaje:
+		target = personaje.call("boca")
 	if _nozzle_marker:
 		target = _nozzle_marker.global_position
 	var live := 0

@@ -56,12 +56,12 @@ func _estructura() -> void:
 	print("\n-- estructura del campo")
 	var f: Field = m.field
 	_ok("36 sectores", Cfg.SECTORS == 36, "%d" % Cfg.SECTORS)
-	_ok("3600 cultivos", Cfg.CROPS_TOTAL == 3600, "%d" % Cfg.CROPS_TOTAL)
+	_ok("5040 cultivos (36 sectores x 10 surcos x 14)", Cfg.CROPS_TOTAL == 5040, "%d" % Cfg.CROPS_TOTAL)
 	_ok("un MultiMesh por sector", f.mm.size() == 36, "%d" % f.mm.size())
 	var alive := 0
 	for s in Cfg.SECTORS:
 		alive += f.alive_count[s]
-	_ok("3600 en pie al empezar", alive == 3600, "%d" % alive)
+	_ok("todos en pie al empezar", alive == Cfg.CROPS_TOTAL, "%d" % alive)
 	# Cada cultivo dentro de su sector: si esto falla, la rejilla miente.
 	var mal := 0
 	for id in Cfg.CROPS_TOTAL:
@@ -279,6 +279,39 @@ func _recoleccion() -> void:
 	_ok("la carga se detiene en el tope", p.load_now == p.capacity(),
 		"%d / %d" % [p.load_now, p.capacity()])
 
+	# Tercera persona: la camara se va detras, pero se apunta desde la cabeza.
+	var carga_tope := p.load_now
+	p.load_now = 0
+	p.set_tercera(true)
+	for k in 40:
+		p._camera_bob(1.0 / 30.0, 0.0)
+	_ok("tercera: la camara va detras del conejo",
+		(p.cam.global_position - (p.global_transform * p._cam_base)).length() > 1.5)
+	p.holding = true
+	var g3 := 0
+	while p.load_now < 5 and g3 < 20000:
+		var tg3 := _mas_cercana(f, s, p.position)
+		if tg3 < 0:
+			break
+		var to3: Vector3 = f.crop_pos[tg3] - p.position
+		to3.y = 0.0
+		if to3.length() > 0.001:
+			p.rotation.y = atan2(-to3.x, -to3.z)
+			p._yaw = p.rotation.y
+		if to3.length() > float(Cfg.TOOLS[2]["range"]) * 0.55:
+			p.position += to3.normalized() * Cfg.WALK_SPEED * 0.72 / 60.0
+		p._harvest(1.0 / 60.0)
+		g3 += 1
+	p.holding = false
+	_ok("tercera: se sigue recogiendo", p.load_now >= 5, str(p.load_now))
+	_ok("tercera: el conejo lleva la herramienta en la mano", p.personaje.get("_herr") != null)
+	p.set_tercera(false)
+	for k in 40:
+		p._camera_bob(1.0 / 30.0, 0.0)
+	_ok("primera: la camara vuelve a la cabeza",
+		(p.cam.global_position - (p.global_transform * p._cam_base)).length() < 0.2)
+	p.load_now = carga_tope
+
 	var before := p.load_now
 	var money_before: int = m.money
 	m.deposit_placed = true
@@ -325,7 +358,21 @@ func _recoleccion() -> void:
 		sum_cells += cell.size()
 	_ok("rejilla vacia tras limpiar el sector", sum_cells == 0, "%d" % sum_cells)
 	_ok("visible_instance_count a 0", f.mm[s].visible_instance_count == 0)
-	_ok("huecos dibujados = recogidas", f.holes_mm[s].visible_instance_count == 100,
+	# Partida de 100 por sector: el sector 0 limpio y el 1 a medias.
+	var vieja := PackedByteArray(); vieja.resize(Cfg.SECTORS * 100 / 8); vieja.fill(255)
+	for k in 100:
+		vieja[k >> 3] &= ~(1 << (k & 7))
+	for k in 50:
+		var oid := 100 + k
+		vieja[oid >> 3] &= ~(1 << (oid & 7))
+	var vivo_antes := f.crop_alive.duplicate()
+	f.apply_mask(vieja)
+	_ok("partida de 100 por sector: se conserva lo recogido", f.alive_count[0] == 0
+		and f.alive_count[1] == Cfg.CROPS_PER_SECTOR / 2 and f.alive_count[2] == Cfg.CROPS_PER_SECTOR,
+		"%d %d %d" % [f.alive_count[0], f.alive_count[1], f.alive_count[2]])
+	f.crop_alive = vivo_antes
+	f._refill_from_alive()
+	_ok("huecos dibujados = recogidas", f.holes_mm[s].visible_instance_count == Cfg.CROPS_PER_SECTOR,
 		"%d" % f.holes_mm[s].visible_instance_count)
 	# Recoger dos veces la misma no cuenta dos veces.
 	_ok("recoger una muerta no hace nada", not f.reap(s * Cfg.CROPS_PER_SECTOR))
@@ -415,6 +462,24 @@ func _progreso() -> void:
 	Progreso.reset()
 	Progreso.from_bytes(pb.slice(0, Cfg.TOOLS.size() + 2))
 	_ok("personaje: partida antigua carga con lo de serie", Progreso.manga == 0 and Progreso.spin_day == -1)
+
+	# Conejo: ropa entera, sombrero y cara se guardan; una partida del dia de
+	# la ruleta (sin estos bytes) carga con lo de serie.
+	Progreso.reset()
+	Progreso.unlock_ropa("sombrero", 4); Progreso.set_ropa("sombrero", 4)
+	Progreso.unlock_ropa("peto", 2); Progreso.set_ropa("peto", 2)
+	Progreso.set_ropa("ojos", 3); Progreso.set_ropa("pelo", 2); Progreso.set_ropa("bigote", 1)
+	var cb := Progreso.to_bytes()
+	Progreso.reset()
+	Progreso.from_bytes(cb)
+	_ok("conejo: ropa, sombrero y cara se releen", Progreso.sombrero == 4 and Progreso.peto == 2
+		and Progreso.ojos == 3 and Progreso.pelo == 2 and Progreso.bigote == 1
+		and Progreso.owns_ropa("sombrero", 4) and not Progreso.owns_ropa("sombrero", 5))
+	Progreso.reset()
+	Progreso.from_bytes(cb.slice(0, Cfg.TOOLS.size() + 2 + 11))
+	_ok("conejo: partida anterior carga con lo de serie", Progreso.sombrero == 1 and Progreso.camiseta == 0
+		and Progreso.owns_ropa("sombrero", 1) and Progreso.owns_ropa("camiseta", 0))
+	_ok("conejo: la ruleta regala ropa del conejo", Progreso.ropa_sorpresa()[0] == "sombrero")
 	Progreso.reset()
 
 

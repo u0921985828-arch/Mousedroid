@@ -98,3 +98,45 @@ Resultado (2 dic):
 - Desvio: la ruleta colgaba de un CanvasLayer y salia en la esquina (anclas contra 0x0) → se mide con el viewport.
 - Desvio: el script de edicion pasaba CRLF a LF → ed.py normaliza y restaura el final de linea.
 - Pendiente: sonidos de Sfx reconstruidos; sin probar en movil.
+
+## Turno 2 dic (b) · personaje conejo y tercera persona
+
+Criterios:
+1. Probe en verde + comprobaciones nuevas: guardado de la ropa nueva y partida anterior compatible; en tercera persona se sigue recogiendo desde la cabeza.
+2. Capturas: conejo en tercera persona (quieto, andando, recogiendo), pestaña Personaje con vista previa, sombreros.
+3. Botón y tecla V para alternar vista; la preferencia se guarda en Ajustes.
+Caso reservado: pestaña Personaje y barra de arriba a 854x480 sin solaparse.
+Base: probe 92/0 (5b94d0d).
+
+Plan (peso en min):
+- [x] (8) Leer Player, Settings, Hud
+- [x] (14) Progreso: catalogo de ropa, sombreros, ojos, pelo, bigote + guardado
+- [x] (25) Personaje.gd: conejo, ropa, sombreros, cara
+- [x] (14) Animacion: andar, quieto, recoger, orejas
+- [x] (16) Player: vista en tercera, camara con choque, apuntado desde la cabeza
+- [x] (8) ToolView: herramienta suelta y destino del vuelo
+- [x] (10) HUD: boton Vista, tecla V, Ajustes
+- [x] (20) Pestana Personaje con vista previa
+- [x] (8) Probe: comprobaciones nuevas
+- [x] (8) Capturas nuevas
+- [ ] (12) Verificacion: probe, capturas, 854x480
+- [ ] (8) Commit + push + APK
+
+## Turno 2 dic (c) · detalles por pulir (análisis)
+
+Cubiertos en este turno:
+- Campo ralo: 14 zanahorias por surco (eran 10) → 5040. Partidas viejas convierten lo recogido en proporción.
+- Tierra pelada entre bancales: franjas de césped en cada linde y matas en el fondo de cada surco.
+- Silencio: 3 canciones sintetizadas (mañana, siesta, feria) que se alternan con fundido, viento en bucle, píos desde los pájaros, cacareo, zumbido de cada mosca.
+- Sin vida cerca del jugador: moscas con cerebro (sacadas, escape por looming, olfato cast & surge, posarse) y gallinas con impulsos que compiten (miedo, hambre, curiosidad, descanso).
+- Bug: con la pestaña Conejo abierta el panel no se cerraba y se podía andar y recoger por debajo.
+- Bug mío del turno anterior: blur de sombra a 1.0 rompía la regla del probe (≤ 0.5). Vuelto a 0.5.
+
+Pendientes (ordenados por lo que más se nota):
+1. La herramienta en tercera persona es pequeña y blanca (la horca se lee como un palo): escala y color por herramienta.
+2. Mano abierta del nivel 0 tapada en parte por el cono del suelo en primera persona.
+3. Sonidos de Sfx reconstruidos (el original llegó roto en el RAR): pasos, recogida por herramienta y volumen de música en Ajustes.
+4. Gallinas y moscas no esquivan edificios (sin navegación): pueden meterse en el granero.
+5. Filo del surco algo dentado con sol rasante (textura triplanar del caballón).
+6. Economía no reajustada a 140 por sector (+40 % de monedas por sector).
+7. Rendimiento en móvil sin medir (5040 cultivos, música en hilo, animales).
