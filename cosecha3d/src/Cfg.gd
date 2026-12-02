@@ -28,7 +28,10 @@ const CELLS_PER_SECTOR := CELLS_PER_SIDE * CELLS_PER_SIDE
 
 # --- Economia ---------------------------------------------------------------
 const COIN_PER_CROP := 1.8            ## medido en v29
-const JUMP_SPEED := 6.0               ## m/s al saltar: ~1 m de altura con la gravedad del jugador
+const GRAVEDAD := 9.81                ## m/s2, la de verdad
+const JUMP_SPEED := 4.1               ## m/s al saltar: 0,86 m de altura con g = 9,81 (v2 / 2g)
+const CONTROL_AIRE := 0.28            ## en el aire casi no se frena ni se gira: hay inercia
+const V_TERMINAL := 30.0              ## una caida larga no acelera para siempre
 ## --- Cultivos como datos ---------------------------------------------------
 ## Un cultivo es una fila de esta tabla: como se ve (forma y colores), cuanto
 ## pesa cada pieza, como se llama y cuanto paga respecto a la base. El resto
@@ -120,6 +123,8 @@ const DUMP_RADIUS := 6.0              ## distancia a la que se vacia en el grane
 ## El granero, las plantas de procesado y la cochera viven en un patio fuera
 ## de la valla, al sur. Se entra por una portera en la linde: el campo queda
 ## para cultivar y el patio para trabajar lo cosechado.
+const PORT_Z := 40.0                   ## portillo de la valla oeste: la salida al monte
+const PORT_HALF := 2.6
 const GATE_X := -10.0                  ## eje de la portera
 const GATE_HALF := 4.6                 ## media luz: pasa la cosechadora de 4 filas
 const YARD_X0 := -52.0

@@ -237,14 +237,30 @@ func _move(dt: float) -> void:
 	var target := (basis_r * wish.x + basis_f * wish.y) * speed
 	target.y = 0.0
 
+	# Cuestas: subir cansa y bajar empuja. La normal del suelo apunta cuesta
+	# abajo en horizontal; lo que se avanza contra ella es subida.
+	var cuesta := 1.0
+	if is_on_floor() and target.length_squared() > 0.01:
+		var n := get_floor_normal()
+		var nh := Vector3(n.x, 0.0, n.z)
+		if nh.length_squared() > 0.0001:
+			var pend := nh.length() / maxf(n.y, 0.01)          # tan de la pendiente
+			var contra := -target.normalized().dot(nh.normalized())
+			cuesta = clampf(1.0 - 0.85 * pend * contra, 0.35, 1.18)
+	target *= cuesta
+
 	var horiz := Vector3(velocity.x, 0, velocity.z)
 	var rate: float = Cfg.ACCEL if wish.length_squared() > 0.001 else Cfg.FRICTION
+	if not is_on_floor():
+		rate *= Cfg.CONTROL_AIRE
+		if wish.length_squared() < 0.001:
+			rate = 0.0                       # sin empuje, en el aire se conserva la velocidad
 	horiz = horiz.move_toward(target, rate * dt * speed)
 	velocity.x = horiz.x
 	velocity.z = horiz.z
 
 	if not is_on_floor():
-		velocity.y -= 18.0 * dt
+		velocity.y = maxf(velocity.y - Cfg.GRAVEDAD * dt, -Cfg.V_TERMINAL)
 	else:
 		if velocity.y < -2.0:
 			_landed_kick = minf(-velocity.y * 0.012, 0.09)
@@ -257,6 +273,7 @@ func _move(dt: float) -> void:
 		Sfx.salto()
 	jump_request = false
 
+	floor_snap_length = 0.45 if velocity.y <= 0.0 else 0.0     # pegado al suelo bajando cuestas
 	move_and_slide()
 
 	# Pasos: uno por zancada recorrida en el suelo.
@@ -279,6 +296,24 @@ func _move(dt: float) -> void:
 static func confine(p: Vector3) -> Vector3:
 	var lim := Cfg.FIELD_SIZE * 0.5 + 2.5
 	var valla := -(Cfg.FIELD_SIZE * 0.5 + 3.0)
+	# Portillo del oeste: un cuello de unos 8 m y despues, el monte entero.
+	# Fuera de la franja del portillo la valla cierra por los dos lados: quien
+	# se pega a ella desde dentro vuelve dentro, y desde fuera se queda fuera.
+	if p.x < -lim and p.z > valla:
+		if p.x < -(lim + 8.0):
+			p.x = maxf(p.x, -400.0)
+			p.z = clampf(p.z, -400.0, 400.0)
+		elif absf(p.z - Cfg.PORT_Z) > Cfg.PORT_HALF:
+			p.x = -lim if p.x > -(lim + 4.0) else -(lim + 8.0)
+			if p.x < -(lim + 7.9):
+				p.z = clampf(p.z, -400.0, 400.0)
+			else:
+				p.z = clampf(p.z, -lim, lim)
+		return p
+	if p.x < -lim + 1.5 and p.z > valla and absf(p.z - Cfg.PORT_Z) <= Cfg.PORT_HALF:
+		p.z = clampf(p.z, -lim, lim)
+		p.x = maxf(p.x, -400.0)
+		return p
 	if absf(p.x - Cfg.GATE_X) <= Cfg.GATE_HALF - 0.45:
 		# En la portera: solo hacia delante y hacia atras.
 		p.z = clampf(p.z, Cfg.YARD_Z1 + 0.5, lim)

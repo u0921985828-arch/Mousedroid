@@ -8,6 +8,7 @@ extends Node3D
 
 const Build := preload("res://src/Build.gd")
 const PastoScript := preload("res://src/Pasto.gd")
+const Terreno := preload("res://src/Terreno.gd")
 
 const R_MONTE0 := 300.0
 const R_MONTE1 := 470.0
@@ -23,6 +24,7 @@ func _ready() -> void:
 	_noise.seed = 77
 	_noise.frequency = 1.0
 	_build_suelo_lejano()
+	Terreno.construir(self)
 	_build_montanas()
 	_build_pinos()
 	_build_valle()
@@ -137,7 +139,9 @@ func _build_pinos() -> void:
 		var a := lerpf(_ang(140.0), _ang(310.0), _rng.randf())
 		var r := R_MONTE0 - 8.0 + pow(_rng.randf(), 1.4) * 70.0
 		var sc := _rng.randf_range(0.8, 1.9)
-		var p := Vector3(cos(a) * r, 6.0 * sc, sin(a) * r)
+		var px := cos(a) * r
+		var pz := sin(a) * r
+		var p := Vector3(px, Terreno.altura(px, pz) + 6.0 * sc, pz)
 		mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(sc, sc, sc)), p))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm

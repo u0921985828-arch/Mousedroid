@@ -380,6 +380,11 @@ func _nuevas(c: Vector3) -> void:
 	await _shot("39-metas")
 	Metas.evento = ""
 	Metas.reset_total()
+	const T := preload("res://src/Terreno.gd")
+	await _vista(Vector3(-half - 6.0, 2.2, Cfg.PORT_Z), Vector3(-half - 150.0, 20.0, 50.0), "37-portillo-ladera")
+	var cx := T.CERRO.x + 40.0
+	await _vista(Vector3(cx, T.altura(cx, T.CERRO.y) + 2.2, T.CERRO.y), Vector3(0, 0, 0), "38-desde-el-cerro")
+	await _vista(Vector3(-half - 60.0, 40.0, -60.0), Vector3(T.CERRO.x, 25.0, T.CERRO.y), "36-cerro-lejos")
 	await _vista(Vector3(0, 5, 70), Vector3(0, 30, -350), "40-montanas-norte")
 	await _vista(Vector3(-30, 5, 30), Vector3(-320, 28, 40), "41-montanas-oeste")
 	await _vista(Vector3(30, 5, 0), Vector3(340, 4, 190), "42-valle")

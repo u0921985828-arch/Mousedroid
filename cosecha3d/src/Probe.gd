@@ -661,6 +661,7 @@ func _render() -> void:
 	var frac := float(tot) / 20000.0
 	_ok("malas: la tirada sale cerca de la probabilidad", absf(frac - Cfg.prob_mala()) < 0.012, "%.3f de %.3f" % [frac, Cfg.prob_mala()])
 	Cfg.sin_malas = true
+	_relieve()
 	_metas()
 	_ok("malas: sin azar no sale ninguna", Cfg.tirar_malas(1000) == 0)
 	var dinero0: int = m.money
@@ -864,3 +865,27 @@ func _metas() -> void:
 	_ok("doradas: no avisa dos veces", avisos[0] == 1)
 	m.field.dorada_cogida.disconnect(cbd)
 	Metas.reset_total()
+
+
+## Relieve y portillo del oeste.
+func _relieve() -> void:
+	const T := preload("res://src/Terreno.gd")
+	var half := Cfg.FIELD_SIZE * 0.5
+	_ok("relieve: el campo y el patio son llanos", T.altura(0, 0) == 0.0 and T.altura(Cfg.GATE_X, -half - 20.0) == 0.0 and T.altura(-half, half) == 0.0)
+	_ok("relieve: hay un cerro alto", T.altura(T.CERRO.x, T.CERRO.y) > 40.0)
+	_ok("relieve: el valle del rio sigue llano", T.altura(half + 90.0, -60.0) < 0.5)
+	var pendiente := 0.0
+	for k in 80:
+		var x := T.CERRO.x + 4.0 * k - 160.0
+		pendiente = maxf(pendiente, 0.0)
+		pendiente = maxf(pendiente, absf(T.altura(x + 1.0, T.CERRO.y) - T.altura(x - 1.0, T.CERRO.y)) / 2.0)
+	_ok("relieve: el cerro se sube andando (menos de 45 grados)", pendiente < 0.9, "%.2f" % pendiente)
+	var lim := half + 2.5
+	var fuera := Player.confine(Vector3(-lim - 30.0, 0, Cfg.PORT_Z))
+	_ok("portillo: por el portillo se llega al monte", fuera.x < -lim - 25.0)
+	var cerrada := Player.confine(Vector3(-lim - 3.0, 0, Cfg.PORT_Z + 30.0))
+	_ok("portillo: fuera del portillo la valla cierra", cerrada.x >= -lim - 0.01)
+	var dentro := Player.confine(Vector3(-lim - 1.0, 0, 0.0))
+	_ok("portillo: desde dentro la valla del oeste cierra", dentro.x >= -lim - 0.01 and absf(dentro.z) < 1.0)
+	var afuera := Player.confine(Vector3(-lim - 7.0, 0, 0.0))
+	_ok("portillo: desde fuera la valla tambien cierra", afuera.x <= -lim - 7.9)

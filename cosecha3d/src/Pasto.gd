@@ -1,4 +1,6 @@
 extends Node3D
+
+const Terreno := preload("res://src/Terreno.gd")
 ## Vaca o caballo de pasto, fuera de la valla. Sin class_name (ver Build.gd).
 ##
 ## Tres estados: pastar (cabeza al suelo), pasear (anda despacio a un sitio
@@ -91,6 +93,7 @@ func _ready() -> void:
 	colita.position = Vector3(0, -0.28, 0)
 	_cola.add_child(colita)
 	position = casa + Vector3(_rng.randf_range(-radio, radio) * 0.7, 0, _rng.randf_range(-radio, radio) * 0.7)
+	position.y = Terreno.altura(position.x, position.z)
 	rotation.y = _rng.randf() * TAU
 
 
@@ -143,6 +146,7 @@ func _andar(dt: float) -> void:
 	var dir := v.normalized()
 	var vel := 0.9 if tipo == "vaca" else 1.2
 	global_position += dir * vel * dt
+	global_position.y = Terreno.altura(global_position.x, global_position.z)
 	rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), minf(dt * 2.5, 1.0))
 	var ph := _t * vel * 3.2
 	_patas[0].rotation.x = sin(ph) * 0.5

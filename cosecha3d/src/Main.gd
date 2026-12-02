@@ -16,6 +16,7 @@ var field: Field
 var player: Player
 var deposit: Deposit
 var farm: Node3D
+const Terreno := preload("res://src/Terreno.gd")
 const FarmScript := preload("res://src/Farm.gd")
 var hud: Hud
 var sun: DirectionalLight3D
@@ -350,6 +351,9 @@ func _build_scenery() -> void:
 			# Hueco de la portera al patio: ahi no hay postes.
 			if side == 0 and absf(d - Cfg.GATE_X) < Cfg.GATE_HALF + 0.3:
 				b = Basis().scaled(Vector3.ZERO)
+			# Portillo del oeste, para subir al monte.
+			if side == 2 and absf(d - Cfg.PORT_Z) < Cfg.PORT_HALF + 0.3:
+				b = Basis().scaled(Vector3.ZERO)
 			fmm.set_instance_transform(k, Transform3D(b, p))
 			k += 1
 	var fi := MultiMeshInstance3D.new()
@@ -368,6 +372,7 @@ func _build_scenery() -> void:
 		var a := (TAU * i / 84.0 if not lejos else TAU * (i - 84) / 66.0 + 0.02) + rng.randf_range(-0.04, 0.04)
 		var r := half + (rng.randf_range(8.0, 38.0) if not lejos else rng.randf_range(48.0, 85.0))
 		var p := Vector3(cos(a) * r, 0, sin(a) * r)
+		p.y = Terreno.altura(p.x, p.z)
 		# Hueco reservado a la parcela del vecino: ningun arbol dentro.
 		var en_patio := p.x > Cfg.YARD_X0 - 4.0 and p.x < Cfg.YARD_X1 + 4.0 and p.z < -half and p.z > Cfg.YARD_Z1 - 4.0
 		if p.distance_to(Vector3(half + 9.0, 0, 0)) < 10.0 or en_patio:
@@ -426,6 +431,17 @@ func _build_scenery() -> void:
 					m2.mesh = r2
 					m2.position = Vector3((tramo[0] + tramo[1]) * 0.5, yy, off)
 					add_child(m2)
+				continue
+			if side == 2:
+				# Valla oeste: dos tramos, con el portillo en medio.
+				for tramo in [[-half - 3.0, Cfg.PORT_Z - Cfg.PORT_HALF], [Cfg.PORT_Z + Cfg.PORT_HALF, half + 3.0]]:
+					var rw := BoxMesh.new()
+					rw.size = Vector3(0.07, 0.07, tramo[1] - tramo[0])
+					rw.material = wood
+					var mw := MeshInstance3D.new()
+					mw.mesh = rw
+					mw.position = Vector3(off, yy, (tramo[0] + tramo[1]) * 0.5)
+					add_child(mw)
 				continue
 			var rail := BoxMesh.new()
 			rail.size = Vector3(rail_len, 0.07, 0.07) if horiz else Vector3(0.07, 0.07, rail_len)
@@ -873,7 +889,7 @@ func _build_particles() -> void:
 	puff.spread = 42.0
 	puff.initial_velocity_min = 1.0
 	puff.initial_velocity_max = 2.6
-	puff.gravity = Vector3(0, -7.0, 0)
+	puff.gravity = Vector3(0, -Cfg.GRAVEDAD, 0)
 	puff.scale_amount_min = 0.05
 	puff.scale_amount_max = 0.13
 	puff.color = Assets.C_SOIL
@@ -897,7 +913,7 @@ func _build_particles() -> void:
 	coins.spread = 32.0
 	coins.initial_velocity_min = 5.0
 	coins.initial_velocity_max = 9.0
-	coins.gravity = Vector3(0, -11.0, 0)
+	coins.gravity = Vector3(0, -Cfg.GRAVEDAD, 0)
 	coins.angular_velocity_min = -720.0
 	coins.angular_velocity_max = 720.0
 	coins.scale_amount_min = 0.10
