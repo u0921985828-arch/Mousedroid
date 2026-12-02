@@ -181,6 +181,17 @@ func _go() -> void:
 	_sim(0.2)
 	await _shot("13-surcos")
 
+	# 13b. Cartel de parcela libre: el nombre y el precio caben en la placa y
+	# los postes quedan detras. La mas larga es la que manda.
+	var larga := 0
+	for i in Cfg.PLANTAS.size():
+		if String(Cfg.PLANTAS[i]["name"]).length() > String(Cfg.PLANTAS[larga]["name"]).length():
+			larga = i
+	var pc: Vector3 = Cfg.PARCELAS[larga]
+	_aim(pc + Vector3(0.6, 0, 8.6), 0.0, -0.05)
+	m.player.position.y = 0.2
+	await _shot("13b-cartel-parcela", 6)
+
 	# 14. Maquinas y plantas: se compra todo y se deja trabajar un rato.
 	m.money = 99999
 	for i in Cfg.MAQUINAS.size():
@@ -218,6 +229,42 @@ func _go() -> void:
 	m._refresh_farm()
 	await _shot("16-taller-granja")
 	m.hud.set_shop(false, m.money, m.player.tool_level)
+
+	# 17. Personaje en el taller (abajo del todo de Mejoras).
+	Progreso.unlock_ropa("manga", 3); Progreso.set_ropa("manga", 3)
+	Progreso.unlock_ropa("guante", 3); Progreso.set_ropa("guante", 3)
+	m.player.tool_view.refresh_skin()
+	m.hud.set_shop(true, m.money, m.player.tool_level)
+	m.hud._open_tab(1)
+	await _shot("17-personaje-arriba")
+	m.hud._tab_pages[1].scroll_vertical = 100000
+	await _shot("17b-personaje")
+	m.hud.set_shop(false, m.money, m.player.tool_level)
+
+	# 18. Atrezzo en la franja sur, con la mano enguantada en primer plano.
+	m.player.set_tool(2, false)
+	_aim(Vector3(-24.0, 0, 52.0), PI + 0.25, -0.10)
+	m.hud.update_combo(37, 12)
+	await _shot("18-atrezzo-combo", 8)
+	m.hud.update_combo(0)
+	_aim(Vector3(48.0, 0, 50.0), PI * 0.75, -0.08)
+	await _shot("18b-atrezzo-esquina", 6)
+
+	# 19. Ruleta diaria: cerrada (boton naranja), abierta y girando.
+	Progreso.spin_day = -1
+	Progreso.tirada_extra = false
+	m._refresh_all()
+	await _shot("19-ruleta-boton")
+	m._abrir_ruleta()
+	await _shot("19b-ruleta", 6)
+	m.ruleta._girar()
+	for k in 50:
+		await get_tree().process_frame
+	await _shot("19c-ruleta-girando", 2)
+	for k in 300:
+		await get_tree().process_frame
+	await _shot("19d-ruleta-premio", 4)
+	m.ruleta.cerrar()
 
 	print("  carpeta: %s" % ProjectSettings.globalize_path(dir_out))
 	print("======================================================\n")

@@ -334,8 +334,9 @@ func _cartel(txt: String, pos: Vector3, ancho: float) -> Node3D:
 	l.font = Cfg.fuente("Black")
 	l.font_size = 72
 	l.pixel_size = 0.0042
-	l.position = Vector3(0, -0.01, 0.04)
+	l.position = Vector3(0, -0.01, 0.045)
 	l.double_sided = false
+	Build.encajar(l, ancho, 0.5)
 	n.add_child(l)
 	return n
 
@@ -366,18 +367,21 @@ func _build_lote(i: int) -> void:
 		var cartel := Node3D.new()
 		cartel.position = Vector3(0, 0, 4.6)
 		obra.add_child(cartel)
+		# Postes DETRAS de la placa (z negativo): antes iban en su mismo plano,
+		# la atravesaban y tapaban las letras.
 		for sx in [-1.0, 1.0]:
-			cartel.add_child(Build.mi(Build.caja(Vector3(0.1, 1.6, 0.1)), Assets.steel_dark_mat, Vector3(sx * 1.3, 0.8, 0)))
-		cartel.add_child(Build.mi(Build.caja(Vector3(3.0, 1.0, 0.06)), Assets.plastic_mat, Vector3(0, 1.55, 0)))
-		cartel.add_child(Build.mi(Build.caja(Vector3(3.0, 0.14, 0.07)), Assets.plastic_light_mat, Vector3(0, 2.0, 0)))
+			cartel.add_child(Build.mi(Build.caja(Vector3(0.1, 2.1, 0.1)), Assets.steel_dark_mat, Vector3(sx * 1.35, 1.05, -0.09)))
+		cartel.add_child(Build.mi(Build.caja(Vector3(3.2, 1.2, 0.06)), Assets.plastic_mat, Vector3(0, 1.55, 0)))
+		cartel.add_child(Build.mi(Build.caja(Vector3(3.2, 0.14, 0.07)), Assets.plastic_light_mat, Vector3(0, 2.15, 0)))
 		var l := Label3D.new()
-		l.text = "%s\nParcela libre · %s monedas" % [p["name"], Cfg.fmt_num(int(p["cost"]))]
+		l.text = "%s\nParcela libre\n%s monedas" % [p["name"], Cfg.fmt_num(int(p["cost"]))]
 		l.font = Cfg.fuente("Bold")
 		l.font_size = 48
 		l.pixel_size = 0.0045
 		l.modulate = Color(0.106, 0.122, 0.141)
-		l.position = Vector3(0, 1.5, 0.04)
+		l.position = Vector3(0, 1.5, 0.045)
 		l.double_sided = false
+		Build.encajar(l, 3.2, 1.05)
 		cartel.add_child(l)
 		Build.fusionar(obra)
 		return
@@ -391,7 +395,7 @@ func _build_lote(i: int) -> void:
 	obra.add_child(rotulo)
 	rotulo.position = Vector3(0, 0.0, 4.55) + Vector3(0, 0.9, 0)
 	for sx in [-1.0, 1.0]:
-		obra.add_child(Build.mi(Build.caja(Vector3(0.08, 0.9, 0.08)), Assets.steel_dark_mat, Vector3(sx * 1.4, 0.45, 4.55)))
+		obra.add_child(Build.mi(Build.caja(Vector3(0.08, 1.1, 0.08)), Assets.steel_dark_mat, Vector3(sx * 1.4, 0.55, 4.55 - 0.09)))
 	_fundir_obra(obra, lote)
 
 

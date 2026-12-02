@@ -11,6 +11,7 @@ class_name ToolView
 ## El vuelo de zanahorias es un pool en un MultiMesh aparte, en espacio de
 ## mundo: 48 ranuras, cero instanciacion durante la partida.
 
+const Build := preload("res://src/Build.gd")
 const FLY_SLOTS := 48
 const FLY_TIME := 0.42
 
@@ -121,24 +122,158 @@ func _cone(r: float, h: float, sides := 12) -> CylinderMesh:
 	return c
 
 
-## Piel y manga de la mano desnuda (nivel 0). Cacheados: se crean una vez.
+## Ropa del personaje: mano (guante o piel), muñeca (piel) y manga. Un
+## material de cada, creado una vez y recoloreado en refresh_skin(): asi el
+## cambio en el taller se ve al momento sin reconstruir el modelo. Se apuntan
+## en la cache de _sin_sombra como ya tratados para que _mi no los copie.
 var _piel: StandardMaterial3D
+var _muneca: StandardMaterial3D
 var _manga: StandardMaterial3D
+
+## Tela comun de Assets (la misma trama que la ropa del espantapajaros), pero
+## propia: se recolorea en vivo. La piel lleva menos trama y mas brillo.
+func _ropa_mat(rough: float) -> StandardMaterial3D:
+	var m := Assets.tela(Color.WHITE, true)
+	m.roughness = rough
+	if rough < 0.9:
+		m.normal_scale = 0.08
+	m.disable_receive_shadows = true
+	_sin_sombra_cache[m] = m
+	return m
+
 
 func _piel_mat() -> StandardMaterial3D:
 	if _piel == null:
-		_piel = StandardMaterial3D.new()
-		_piel.albedo_color = Color(0.92, 0.72, 0.56)
-		_piel.roughness = 0.75
+		_piel = _ropa_mat(0.70)
+		_colorear_ropa()
 	return _piel
+
+
+func _muneca_mat() -> StandardMaterial3D:
+	if _muneca == null:
+		_muneca = _ropa_mat(0.70)
+		_colorear_ropa()
+	return _muneca
 
 
 func _manga_mat() -> StandardMaterial3D:
 	if _manga == null:
-		_manga = StandardMaterial3D.new()
-		_manga.albedo_color = Color(0.30, 0.40, 0.55)
-		_manga.roughness = 0.95
+		_manga = _ropa_mat(0.95)
+		_colorear_ropa()
 	return _manga
+
+
+func _colorear_ropa() -> void:
+	if _piel: _piel.albedo_color = Progreso.mano_color()
+	if _muneca: _muneca.albedo_color = Progreso.piel_color()
+	if _manga: _manga.albedo_color = Progreso.manga_color()
+
+
+# ------------------------------------------------------------------ la mano ---
+# Mano de verdad: dorso redondeado, cuatro dedos de dos falanges con su
+# nudillo, pulgar de dos piezas, muñeca y manga con puño. Las falanges son
+# capsulas tendidas entre dos puntos (_hueso), asi la postura se escribe como
+# un esqueleto y no como cajas sueltas.
+
+## Capsula de a a b (incluidas las puntas redondas) con radio r.
+func _hueso(root: Node3D, a: Vector3, b: Vector3, r: float, mat: Material) -> void:
+	var d := b - a
+	var largo := d.length()
+	if largo < 0.0001:
+		return
+	var cm := CapsuleMesh.new()
+	cm.radius = r
+	cm.height = largo + 2.0 * r
+	cm.radial_segments = 10
+	cm.rings = 3
+	var n := MeshInstance3D.new()
+	n.mesh = cm
+	n.material_override = _sin_sombra(mat)
+	var dir := d / largo
+	var q := Quaternion(Vector3.UP, dir) if dir.dot(Vector3.UP) > -0.999 else Quaternion(Vector3.RIGHT, PI)
+	n.transform = Transform3D(Basis(q), (a + b) * 0.5)
+	root.add_child(n)
+
+
+func _bola(root: Node3D, p: Vector3, r: float, mat: Material) -> void:
+	var s := SphereMesh.new()
+	s.radius = r; s.height = r * 2.0; s.radial_segments = 10; s.rings = 5
+	root.add_child(_mi(s, mat, p))
+
+
+## Muñeca y manga desde `w` (muñeca) hacia atras y abajo, con el puño de la manga.
+func _antebrazo(root: Node3D, w: Vector3) -> void:
+	var codo := w + Vector3(0.030, -0.040, 0.200)
+	_hueso(root, w, w + (codo - w) * 0.18, 0.024, _muneca_mat())
+	var c0 := w + (codo - w) * 0.16
+	_hueso(root, c0, codo, 0.033, _manga_mat())
+	var puno := TorusMesh.new()
+	puno.inner_radius = 0.026; puno.outer_radius = 0.038; puno.rings = 14; puno.ring_segments = 8
+	var pn := _mi(puno, _manga_mat(), c0)
+	pn.basis = Basis(Quaternion(Vector3.UP, (codo - w).normalized()))
+	root.add_child(pn)
+
+
+## Mano abierta, palma abajo, alargada hacia delante (nivel 0: se recoge a mano).
+func _mano_abierta(root: Node3D) -> void:
+	var m := _piel_mat()
+	root.add_child(_mi(_box_bisel(Vector3(0.074, 0.026, 0.076), 0.011), m, Vector3(0, 0, -0.040), Vector3(0.10, 0, 0)))
+	var largo := [1.0, 1.08, 1.0, 0.80]          # indice, corazon, anular, meñique
+	for f in 4:
+		var x := -0.027 + f * 0.018
+		var k := Vector3(x, -0.004, -0.078)
+		var s: float = largo[f]
+		var p1 := k + Vector3(x * 0.06, -0.010, -0.030) * s
+		var p2 := p1 + Vector3(x * 0.04, -0.016, -0.022) * s
+		_bola(root, k + Vector3(0, 0.004, 0), 0.0105, m)
+		_hueso(root, k, p1, 0.0092, m)
+		_hueso(root, p1, p2, 0.0082, m)
+	# Pulgar hacia dentro y un poco abajo.
+	var t0 := Vector3(-0.030, -0.006, -0.018)
+	var t1 := Vector3(-0.050, -0.012, -0.044)
+	var t2 := Vector3(-0.054, -0.020, -0.066)
+	_hueso(root, t0, t1, 0.0112, m)
+	_hueso(root, t1, t2, 0.0098, m)
+	_antebrazo(root, Vector3(0, -0.004, 0.004))
+
+
+## Puño cerrado sobre un mango que corre por el eje Z local, centrado en el
+## origen. Agarre de escoba: dorso arriba, dedos que bajan por la izquierda y
+## se meten por debajo, pulgar que cierra desde la derecha.
+func _puno(root: Node3D) -> void:
+	var m := _piel_mat()
+	root.add_child(_mi(_box_bisel(Vector3(0.050, 0.024, 0.074), 0.010), m, Vector3(0.006, 0.030, 0.0), Vector3(0, 0, 0.35)))
+	for f in 4:
+		var z := -0.027 + f * 0.018
+		var k := Vector3(-0.016, 0.034, z)
+		var p1 := Vector3(-0.032, 0.008, z)
+		var p2 := Vector3(-0.020, -0.020, z + 0.002)
+		_bola(root, k, 0.0105, m)
+		_hueso(root, k, p1, 0.0094, m)
+		_hueso(root, p1, p2, 0.0086, m)
+	_hueso(root, Vector3(0.028, 0.018, 0.030), Vector3(0.028, -0.006, 0.004), 0.0115, m)
+	_hueso(root, Vector3(0.028, -0.006, 0.004), Vector3(0.010, -0.020, -0.016), 0.0100, m)
+
+
+## Donde va el puño en cada herramienta y como se gira para que su eje Z
+## siga el mango (el de las aspiradoras es una empuñadura de pistola).
+const AGARRE := [Vector3.ZERO, Vector3(0, 0, 0.095), Vector3(0, 0, 0.095),
+	Vector3(0, 0, 0.105), Vector3(0, -0.050, 0.080), Vector3(0, -0.058, 0.095)]
+const AGARRE_ROT := [0.0, 0.0, 0.0, 0.0, 0.30 - PI * 0.5, 0.30 - PI * 0.5]
+
+func _brazo(root: Node3D, lv: int) -> void:
+	var i := clampi(lv, 0, AGARRE.size() - 1)
+	var puno := Node3D.new()
+	puno.position = AGARRE[i]
+	puno.rotation.x = AGARRE_ROT[i]
+	root.add_child(puno)
+	_puno(puno)
+	# La muñeca sale por detras del dorso, en el marco del modelo.
+	_antebrazo(root, puno.transform * Vector3(0.010, 0.022, 0.044))
+
+
+func _box_bisel(s: Vector3, b: float) -> Mesh:
+	return Build.caja_bisel(s, b)
 
 
 func _build_model(lv: int) -> Node3D:
@@ -147,19 +282,9 @@ func _build_model(lv: int) -> Node3D:
 	var mk := Marker3D.new()
 	mk.name = "Boquilla"
 	match lv:
-		0:  # Manos: antebrazo con manga, palma y dedos algo flexionados.
-			var piel := _piel_mat()
-			root.add_child(_mi(_cyl(0.034, 0.17, 10), _manga_mat(), Vector3(0, -0.006, 0.105), Vector3(PI / 2, 0, 0)))
-			root.add_child(_mi(_cyl(0.028, 0.05, 10), piel, Vector3(0, -0.004, 0.012), Vector3(PI / 2, 0, 0)))
-			root.add_child(_mi(_box(Vector3(0.072, 0.024, 0.078)), piel, Vector3(0, 0, -0.045)))
-			for f in 4:
-				var fx := -0.027 + f * 0.018
-				var largo := 0.060 if f == 1 or f == 2 else 0.050
-				root.add_child(_mi(_cyl(0.0085, largo, 6), piel,
-					Vector3(fx, -0.010, -0.084 - largo * 0.45), Vector3(PI / 2 + 0.38, 0, 0)))
-			root.add_child(_mi(_cyl(0.010, 0.048, 6), piel,
-				Vector3(-0.046, -0.006, -0.040), Vector3(PI / 2, 0.75, 0)))
-			mk.position = Vector3(0, -0.018, -0.130)
+		0:  # Manos: se recoge a mano limpia.
+			_mano_abierta(root)
+			mk.position = Vector3(0, -0.020, -0.135)
 		1:  # Desplantador
 			root.add_child(_mi(_cyl(0.013, 0.17, 8), A.plastic_mat, Vector3(0, 0, 0.075), Vector3(PI / 2, 0, 0)))
 			root.add_child(_mi(_box(Vector3(0.030, 0.016, 0.040)), A.metal_mat, Vector3(0, 0, -0.025)))
@@ -192,6 +317,8 @@ func _build_model(lv: int) -> Node3D:
 			root.add_child(_mi(ring, A.metal_mat, Vector3(0, 0.006, -0.258), Vector3(PI / 2, 0, 0)))
 			root.add_child(_mi(_cyl(0.018, 0.100, 8), A.plastic_mat, Vector3(0, -0.058, 0.095), Vector3(0.30, 0, 0)))
 			root.add_child(_mi(_box(Vector3(0.050, 0.026, 0.070)), A.plastic_mat, Vector3(0, 0.062, 0.030)))
+	if lv > 0:
+		_brazo(root, lv)
 	root.add_child(mk)
 	return root
 
@@ -219,6 +346,7 @@ func _apply_skin(n: Node) -> void:
 
 ## Llamado al cambiar la skin elegida en el taller.
 func refresh_skin() -> void:
+	_colorear_ropa()
 	if _model:
 		_apply_skin(_model)
 
@@ -246,6 +374,10 @@ func set_level(lv: int, animate := true) -> void:
 	# el LSD-9 tapa media pantalla.
 	var bulk := lv / 5.0
 	_rest = Vector3(0.24 + bulk * 0.080, -0.225 - bulk * 0.050, -0.60 - bulk * 0.080)
+	if lv == 0:
+		# A mano limpia no hay herramienta que enseñar: la mano se adelanta y
+		# sube para que se vea entera, no solo la manga en la esquina.
+		_rest = Vector3(0.16, -0.165, -0.38)
 	position = _rest
 	if animate:
 		_anim.play("cambio")

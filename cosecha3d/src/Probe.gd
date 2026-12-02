@@ -380,6 +380,41 @@ func _progreso() -> void:
 	var st := SaveGame.load_state()
 	_ok("la progresion entra en el guardado", st["prog"] == buf)
 	_ok("el semillero sube el cobro hasta +16 %", absf(Seeds.pay_mult() - (1.0 + 0.02 * mini(Seeds.distintas(), 8))) < 0.0001)
+
+	# Ruleta diaria: una tirada por dia, racha por dias seguidos, extra sin racha.
+	Progreso.reset()
+	var d0 := 20000
+	_ok("ruleta: hay tirada el primer dia", Progreso.puede_tirar(d0))
+	Progreso.anotar_tirada(d0)
+	_ok("ruleta: una sola tirada al dia", not Progreso.puede_tirar(d0) and Progreso.racha == 1)
+	Progreso.anotar_tirada(d0 + 1)
+	_ok("ruleta: dia seguido sube la racha", Progreso.racha == 2 and Progreso.racha_mult() > 1.0)
+	Progreso.tirada_extra = true
+	_ok("ruleta: 'Otra' concede tirada el mismo dia", Progreso.puede_tirar(d0 + 1))
+	Progreso.anotar_tirada(d0 + 1)
+	_ok("ruleta: la extra no cuenta como dia", Progreso.racha == 2 and not Progreso.puede_tirar(d0 + 1))
+	Progreso.anotar_tirada(d0 + 4)
+	_ok("ruleta: saltarse dias corta la racha", Progreso.racha == 1)
+	var rr := RandomNumberGenerator.new(); rr.seed = 99
+	var cuenta := PackedInt32Array(); cuenta.resize(Progreso.PREMIOS.size())
+	for k in 4000:
+		cuenta[Progreso.sortear(rr)] += 1
+	_ok("ruleta: el sorteo respeta los pesos", cuenta[0] > cuenta[7] * 4 and cuenta.size() == 8 and cuenta[7] > 0,
+		str(cuenta))
+
+	# Personaje: se guarda y se relee; una partida vieja carga con lo de serie.
+	Progreso.set_ropa("piel", 3)
+	Progreso.unlock_ropa("manga", 2); Progreso.set_ropa("manga", 2)
+	Progreso.unlock_ropa("guante", 1); Progreso.set_ropa("guante", 1)
+	var pb := Progreso.to_bytes()
+	Progreso.reset()
+	Progreso.from_bytes(pb)
+	_ok("personaje: ropa y ruleta se releen", Progreso.piel == 3 and Progreso.manga == 2 and Progreso.guante == 1
+		and Progreso.owns_ropa("manga", 2) and not Progreso.owns_ropa("manga", 3) and Progreso.spin_day == d0 + 4)
+	_ok("personaje: el guante tiñe la mano", Progreso.mano_color() == Progreso.GUANTES[1]["color"])
+	Progreso.reset()
+	Progreso.from_bytes(pb.slice(0, Cfg.TOOLS.size() + 2))
+	_ok("personaje: partida antigua carga con lo de serie", Progreso.manga == 0 and Progreso.spin_day == -1)
 	Progreso.reset()
 
 

@@ -129,6 +129,7 @@ func _build_shell() -> void:
 	rot.modulate = Color(1, 1, 1)
 	rot.position = Vector3(0, ALERO + 0.42, frente + 0.135)
 	rot.double_sided = false
+	Build.encajar(rot, 2.9, 0.5)
 	_cuerpo.add_child(rot)
 
 

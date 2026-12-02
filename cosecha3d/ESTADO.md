@@ -65,3 +65,36 @@ API pública que Main.gd consume (NO cambiar firmas):
   Semillero se desbloquea con 5 variedades en el semillero, Clasica gratis.
 - Recompensa minima de sector 40 -> 120 (borde ya no paga casi nada).
 - Probe 47/47. Partida nueva forzada en --probe (antes arrastraba el guardado).
+
+## Turno 2 dic · más adictivo, color, ruleta, atrezzo, personaje
+
+Criterios:
+1. `--probe` 82/0 sigue en verde + comprobaciones nuevas de ruleta (una tirada al día, racha) y personaje (guardado).
+2. Capturas: botón Ruleta en HUD, ruleta abierta, combo visible, sección Personaje en Mejoras, atrezzo en el campo.
+3. Guardado compatible: una partida v33 sin los bytes nuevos carga sin error.
+Caso reservado: captura a 854x480 con la ruleta abierta: nada se sale.
+Base: probe 82/0 (commit 2202e1a).
+
+Plan (peso en min):
+- [x] (8) Explorar código
+- [x] (12) Progreso: datos ruleta + personaje + guardado
+- [x] (14) Ruleta.gd: rueda, giro, premio
+- [x] (8) Main: premios, botón HUD, racha
+- [x] (12) Combo HUD + bono
+- [x] (14) Personaje: brazo en todas las herramientas
+- [x] (10) UI personaje en Mejoras
+- [x] (8) Colores: saturación + flores
+- [x] (12) Atrezzo: espantapájaros, balas, carretilla, buzón
+- [x] (8) Probe: comprobaciones nuevas
+- [x] (10) Verificación: probe, capturas, 854x480
+- [x] (10) Carteles de obra: el texto cabe y los postes no lo tapan
+- [x] (14) Estilo unificado: mismo acabado y formas en atrezzo, mano y piezas
+- [x] (14) Mano en condiciones: falanges, nudillos, pulgar, agarre al mango
+- [ ] (8) Commit + push + APK
+
+Resultado (2 dic):
+- Probe 82 → 92 comprobaciones, 0 fallos (ruleta: dia, racha, extra, pesos; personaje: guardado y partida antigua).
+- Capturas 1280x720 y 854x480 (39 + 39), 0 errores de script. Caso reservado: ruleta a 854x480 cabe entera.
+- Desvio: la ruleta colgaba de un CanvasLayer y salia en la esquina (anclas contra 0x0) → se mide con el viewport.
+- Desvio: el script de edicion pasaba CRLF a LF → ed.py normaliza y restaura el final de linea.
+- Pendiente: sonidos de Sfx reconstruidos; sin probar en movil.

@@ -479,3 +479,17 @@ static func lomo(segs := 7, lados := 5) -> ArrayMesh:
 	var m := st.commit()
 	_cache[key] = m
 	return m
+
+
+## Encaja un rotulo en su placa: baja pixel_size hasta que el texto (con su
+## contorno) cabe con margen. Con tamaño fijo, los nombres largos se salian
+## por los lados de la placa.
+static func encajar(l: Label3D, ancho: float, alto: float, margen := 0.86) -> void:
+	var f: Font = l.font
+	if f == null:
+		return
+	var sz := f.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_CENTER, -1, l.font_size)
+	sz += Vector2(l.outline_size, l.outline_size) * 2.0
+	if sz.x <= 0.0 or sz.y <= 0.0:
+		return
+	l.pixel_size = minf(l.pixel_size, minf(ancho * margen / sz.x, alto * margen / sz.y))

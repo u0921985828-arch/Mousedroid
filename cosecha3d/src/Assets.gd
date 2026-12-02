@@ -35,7 +35,9 @@ var concrete_mat: StandardMaterial3D    ## zocalo y solera
 var galv_mat: StandardMaterial3D        ## chapa galvanizada del tejado
 var steel_dark_mat: StandardMaterial3D  ## perfiles, carriles y herrajes
 var rubber_mat: StandardMaterial3D      ## goma de cintas y ruedas
-var soil_ridge_mat: StandardMaterial3D  ## tierra removida del caballon
+var soil_ridge_mat: StandardMaterial3D
+var tela_normal: NoiseTexture2D          ## trama fina comun: ropa, paja, saco
+var _pinturas := {}  ## tierra removida del caballon
 
 const C_ROOT := Color(0.886, 0.404, 0.102)
 const C_ROOT_DARK := Color(0.541, 0.235, 0.055)
@@ -455,3 +457,46 @@ func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color, uv: V
 		st.set_color(col)
 		st.set_uv(uv)
 		st.add_vertex(v)
+
+
+# --------------------------------------------------------- acabados comunes ---
+# Un mismo lenguaje para todo lo que no es edificio: lo pintado (carretillas,
+# regaderas, jardineras) comparte el grano fino del metal, y lo textil (mangas,
+# guantes, ropa del espantapajaros, paja) comparte una trama. Antes cada pieza
+# era un color liso sin superficie y no casaba con la madera y la chapa.
+
+## Superficie pintada de un color. Cacheada por color: piezas iguales, un material.
+func pintura(c: Color, rough := 0.55) -> StandardMaterial3D:
+	var key := "%s|%s" % [c.to_html(), rough]
+	if not _pinturas.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.vertex_color_use_as_albedo = true
+		m.roughness = rough
+		m.normal_enabled = true
+		m.normal_texture = metal_mat.normal_texture
+		m.normal_scale = 0.18
+		_pinturas[key] = acabado(m)
+	return _pinturas[key]
+
+
+## Tejido o fibra. propio = material nuevo (para recolorearlo en vivo, como la
+## ropa del personaje); si no, cacheado por color.
+func tela(c: Color, propio := false) -> StandardMaterial3D:
+	var key := "tela|%s" % c.to_html()
+	if not propio and _pinturas.has(key):
+		return _pinturas[key]
+	if tela_normal == null:
+		tela_normal = _normal_tex(0.42, 57, 1.8, 256)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.92
+	m.normal_enabled = true
+	m.normal_texture = tela_normal
+	m.normal_scale = 0.32
+	m.uv1_scale = Vector3(3, 3, 1)
+	acabado(m)
+	if not propio:
+		_pinturas[key] = m
+	return m

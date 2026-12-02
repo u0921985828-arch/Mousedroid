@@ -47,6 +47,8 @@ signal buy_branch(level: int, branch: int)
 signal buy_skin(index: int)
 signal buy_machine(index: int)
 signal buy_planta(index: int)
+signal ruleta_pressed()
+signal buy_ropa(kind: String, index: int)
 
 # --- paleta "equipo de campo" (sale de los materiales del juego) ---
 const SURF := Color(0.972, 0.974, 0.977)        ## plastico blanco
@@ -114,6 +116,13 @@ var _field_pct: Label
 var _seeds_count: Label
 var _money: Label
 var _btn_shop: Button
+var _btn_ruleta: Button
+var _ruleta_on := false
+var _combo_lbl: Label
+var _combo_n := 0
+var _combo_tw: Tween
+var _boost_chip: PanelContainer
+var _boost_lbl: Label
 var _fps: Label
 var _left_col: VBoxContainer
 var _heat_chip: PanelContainer
@@ -158,6 +167,8 @@ var _up_sub: Label
 var _up_lineage: Label
 var _branch_rows: Array[Dictionary] = []
 var _skin_btns: Array[Button] = []
+var _ropa_btns: Array[Dictionary] = []   ## {btn, kind, i}
+var _swatch_cache := {}
 var _farm_title: Label
 var _farm_sub: Label
 var _farm_bar: Control
@@ -644,6 +655,15 @@ func _build_top() -> void:
 	_money = _lbl("0", 16, INK, "Bold")
 	r.add_child(_money)
 
+	# Ruleta diaria: blanca cuando ya has tirado, naranja y con punto cuando
+	# hay tirada pendiente. Va antes del Taller: es lo primero que se mira.
+	_btn_ruleta = _btn("Ruleta", "secondary", "ruleta", BARRA_H)
+	_btn_ruleta.name = "BotonRuleta"
+	_btn_ruleta.focus_mode = Control.FOCUS_NONE
+	_btn_ruleta.add_theme_font_size_override("font_size", _fs(14))
+	_btn_ruleta.pressed.connect(func() -> void: ruleta_pressed.emit())
+	right.add_child(_btn_ruleta)
+
 	_btn_shop = _btn("Taller", "primary", "llave", BARRA_H)
 	_btn_shop.name = "BotonTaller"
 	_btn_shop.focus_mode = Control.FOCUS_NONE
@@ -684,8 +704,32 @@ func _build_top() -> void:
 	_heat_lbl = _lbl("", 13, RED, "Bold")
 	hh.add_child(_heat_lbl)
 	_left_col.add_child(_heat_chip)
+	# Monedas dobles de la ruleta, con su cuenta atras.
+	_boost_chip = PanelContainer.new()
+	_boost_chip.add_theme_stylebox_override("panel", _feed_style(Color(0.30, 0.62, 0.95)))
+	_boost_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boost_chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_boost_chip.visible = false
+	var bh := _hbox(8)
+	_boost_chip.add_child(bh)
+	bh.add_child(_ic("coin", 15, AMBER))
+	_boost_lbl = _lbl("", 13, Color(0.16, 0.40, 0.78), "Bold")
+	bh.add_child(_boost_lbl)
+	_left_col.add_child(_boost_chip)
 	_feed = _vbox(6)
 	_left_col.add_child(_feed)
+
+	# Combo: grande sobre la mira, cambia de color segun sube.
+	_combo_lbl = _float_lbl("", 30)
+	_combo_lbl.add_theme_font_override("font", Cfg.fuente("Black"))
+	_combo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_combo_lbl.add_theme_constant_override("outline_size", 8)
+	_combo_lbl.add_theme_color_override("font_outline_color", Color(0.10, 0.08, 0.06, 0.65))
+	_combo_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_combo_lbl.visible = false
+	_place(_combo_lbl, 0.5, 0.5, Vector2(-160, -130), Vector2(320, 44))
+	_combo_lbl.pivot_offset = Vector2(160, 22)
+	add_child(_combo_lbl)
 
 
 func _draw_sector_meter() -> void:
@@ -1478,6 +1522,55 @@ func _build_upgrades(col: VBoxContainer) -> void:
 		grid.add_child(sb)
 		_skin_btns.append(sb)
 
+	# Personaje: piel (libre), manga y guante. Se ven en la mano y el antebrazo.
+	for grupo in [["piel", "Personaje · piel", Progreso.PIELES],
+			["manga", "Personaje · manga", Progreso.MANGAS],
+			["guante", "Personaje · guante", Progreso.GUANTES]]:
+		col.add_child(_section(grupo[1]))
+		var gr := GridContainer.new()
+		gr.columns = 3 if grupo[0] != "piel" else 5
+		gr.add_theme_constant_override("h_separation", 6)
+		gr.add_theme_constant_override("v_separation", 6)
+		gr.mouse_filter = Control.MOUSE_FILTER_PASS
+		col.add_child(gr)
+		var lista: Array = grupo[2]
+		for k in lista.size():
+			var kind: String = grupo[0]
+			var idx := k
+			var rb := _btn("", "secondary", "", 46)
+			_tsize(rb, Vector2(0, 46), Vector2(0, 56))
+			rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			rb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			rb.add_theme_font_size_override("font_size", _fs(12))
+			rb.add_theme_constant_override("line_spacing", -2)
+			rb.pressed.connect(func() -> void: buy_ropa.emit(kind, idx))
+			gr.add_child(rb)
+			_ropa_btns.append({ "btn": rb, "kind": kind, "i": k })
+
+
+## Muestra de color redonda con filo, para los botones de ropa. Cacheada.
+func _swatch(c: Color, vacio := false) -> ImageTexture:
+	var key := "%s|%s" % [c.to_html(), vacio]
+	if _swatch_cache.has(key):
+		return _swatch_cache[key]
+	var n := 40
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var r := n * 0.5 - 1.0
+	for y in n:
+		for x in n:
+			var d := Vector2(x + 0.5 - n * 0.5, y + 0.5 - n * 0.5).length()
+			if d <= r:
+				var px := c
+				if d > r - 3.0:
+					px = Color(0.10, 0.12, 0.14, 0.55)
+				elif vacio and absf(float(x - y)) < 2.5:
+					px = Color(0.85, 0.26, 0.21)
+				img.set_pixel(x, y, px)
+	var t := ImageTexture.create_from_image(img)
+	t.set_size_override(Vector2i(22, 22))
+	_swatch_cache[key] = t
+	return t
+
 
 func _refresh_upgrades() -> void:
 	var money := _money_v
@@ -1517,6 +1610,7 @@ func _refresh_upgrades() -> void:
 		else:
 			_set_action(b, "buy" if money >= bc else "poor", bc)
 			_row_state(rs, "")
+	_refresh_ropa(money)
 	for k in _skin_btns.size():
 		var sb := _skin_btns[k]
 		var sk: Dictionary = Progreso.SKINS[k]
@@ -1550,6 +1644,56 @@ func _refresh_upgrades() -> void:
 			_style_btn(sb, "secondary")
 			sb.text = "%s\n%d variedades" % [sk["name"], int(sk["seeds_req"])]
 			sb.disabled = true
+
+
+func _refresh_ropa(money: int) -> void:
+	for d in _ropa_btns:
+		var rb: Button = d["btn"]
+		var kind: String = d["kind"]
+		var i: int = d["i"]
+		var item: Dictionary
+		var puesto := false
+		var tiene := true
+		var cost := 0
+		match kind:
+			"piel":
+				item = Progreso.PIELES[i]; puesto = Progreso.piel == i
+			"manga":
+				item = Progreso.MANGAS[i]; puesto = Progreso.manga == i
+				tiene = Progreso.owns_ropa("manga", i); cost = int(item["cost"])
+			_:
+				item = Progreso.GUANTES[i]; puesto = Progreso.guante == i
+				tiene = Progreso.owns_ropa("guante", i); cost = int(item["cost"])
+		var c: Color = item["color"]
+		var vacio := kind == "guante" and i == 0
+		rb.icon = _swatch(Progreso.piel_color() if vacio else c, vacio)
+		_style_btn(rb, "secondary")
+		rb.remove_theme_color_override("font_disabled_color")
+		var nom := String(item["name"])
+		if kind == "piel":
+			rb.text = nom
+			rb.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			rb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			rb.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		if puesto:
+			var on := rb.get_theme_stylebox("disabled").duplicate() as StyleBoxFlat
+			on.bg_color = Color(ORANGE.r, ORANGE.g, ORANGE.b, 0.10)
+			on.set_border_width_all(2); on.border_color = ORANGE
+			rb.add_theme_stylebox_override("disabled", on)
+			rb.add_theme_color_override("font_disabled_color", ORANGE_DK)
+			if kind != "piel":
+				rb.text = "%s\nen uso" % nom
+			rb.disabled = true
+		elif tiene:
+			if kind != "piel":
+				rb.text = "%s\nponer" % nom
+			rb.disabled = false
+		else:
+			var ok := money >= cost
+			rb.text = "%s\n%s monedas" % [nom, Cfg.fmt_num(cost)]
+			rb.disabled = not ok
+			if not ok:
+				rb.add_theme_color_override("font_disabled_color", RED)
 
 
 ## Linaje: cada herramienta que ya llevas con su rama
@@ -2157,6 +2301,45 @@ func update_sector(name_: String, harvested: int, total: int, next_name := "") -
 
 func update_field(pct: float) -> void:
 	_field_pct.text = "%.1f %%" % pct
+
+
+## Tirada pendiente: el boton de la ruleta se pone naranja.
+func set_ruleta(disponible: bool) -> void:
+	_ruleta_on = disponible
+	_style_btn(_btn_ruleta, "primary" if disponible else "secondary")
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		var s := _btn_ruleta.get_theme_stylebox(st) as StyleBoxFlat
+		s.set_corner_radius_all(RADIO)
+		s.shadow_color = SHADOW; s.shadow_size = 8; s.shadow_offset = Vector2(0, 2)
+	_btn_ruleta.icon = Icons.get_icon("ruleta", 18, WHITE if disponible else INK)
+	_btn_ruleta.text = "¡Ruleta!" if disponible else "Ruleta"
+
+
+## Combo de recogida. n = 0 lo esconde. Cada salto lo hace latir.
+const COMBO_COLS := [Color(1.0, 0.92, 0.55), Color(1.0, 0.70, 0.25), Color(1.0, 0.42, 0.30), Color(0.95, 0.40, 0.85), Color(0.45, 0.85, 1.0)]
+
+func update_combo(n: int, bono := 0) -> void:
+	if n <= 1:
+		_combo_lbl.visible = false
+		_combo_n = 0
+		return
+	var tier := mini(n / 25, COMBO_COLS.size() - 1)
+	_combo_lbl.add_theme_color_override("font_color", COMBO_COLS[tier])
+	_combo_lbl.text = "COMBO x%d" % n if bono <= 0 else "COMBO x%d  +%d" % [n, bono]
+	_combo_lbl.visible = true
+	if n / 5 != _combo_n / 5 or bono > 0:
+		if _combo_tw:
+			_combo_tw.kill()
+		_combo_lbl.scale = Vector2.ONE * (1.35 if bono > 0 else 1.15)
+		_combo_tw = create_tween()
+		_combo_tw.tween_property(_combo_lbl, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_combo_n = n
+
+
+func update_boost(secs: float) -> void:
+	_boost_chip.visible = secs > 0.0
+	if secs > 0.0:
+		_boost_lbl.text = "Monedas x2 · %d:%02d" % [int(secs) / 60, int(secs) % 60]
 
 
 func update_heat(level: int) -> void:

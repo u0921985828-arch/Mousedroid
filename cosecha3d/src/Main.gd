@@ -27,6 +27,8 @@ var coins: CPUParticles3D
 var money := 0
 const RaidScript := preload("res://src/Raid.gd")
 const Build := preload("res://src/Build.gd")
+const RuletaScript := preload("res://src/Ruleta.gd")
+const AtrezzoScript := preload("res://src/Atrezzo.gd")
 var raid: Node3D
 var delivered := 0
 var played := 0.0
@@ -37,6 +39,12 @@ var _save_t := 0.0
 var _farm_ui_t := 0.0
 var _rings: Array = []          ## ondas de sector completo en vuelo: {node, mat, t}
 var _pop_cd := 0.0
+var ruleta: Control
+var _boost_t := 0.0             ## segundos de monedas dobles (premio de la ruleta)
+var _combo := 0                 ## zanahorias seguidas sin parar de recoger
+var _combo_t := 0.0             ## tiempo desde la ultima: pasado COMBO_VENTANA se corta
+const COMBO_VENTANA := 1.4
+const COMBO_HITO := 25          ## cada 25 seguidas, propina en monedas
 var _cone_level := -1
 var _probe := false
 var _shots := false
@@ -108,6 +116,7 @@ func _ready() -> void:
 	hud.buy_tool.connect(_do_buy)
 	hud.buy_branch.connect(_do_branch)
 	hud.buy_skin.connect(_do_skin)
+	hud.buy_ropa.connect(_do_ropa)
 	hud.buy_machine.connect(_do_machine)
 	hud.buy_planta.connect(_do_planta)
 	hud.seeds_toggled.connect(_toggle_seeds)
@@ -130,6 +139,13 @@ func _ready() -> void:
 	Seeds.rare_drop.connect(func(i: int) -> void:
 		var v: Dictionary = Seeds.VARIEDADES[i]
 		hud.toast("Semilla %s · variedad %s" % [Seeds.RARITIES[v["rarity"]], v["name"]], 2.8))
+	ruleta = RuletaScript.new()
+	ruleta.name = "Ruleta"
+	hud.get_parent().add_child(ruleta)
+	hud.ruleta_pressed.connect(_abrir_ruleta)
+	ruleta.premio.connect(_on_premio)
+	ruleta.cerrada.connect(func() -> void: hud.set_ruleta(ruleta.disponible()))
+
 	hud.quality_cycled.connect(func() -> void:
 		Quality.cycle()
 		hud.toast("Calidad: %s" % Quality.tier_name(), 1.8))
@@ -146,6 +162,9 @@ func _ready() -> void:
 		_new_game()
 
 	_refresh_all()
+	if not _probe and not _shots and ruleta.disponible():
+		hud.toast("Tienes una tirada en la ruleta" if Progreso.racha == 0
+			else "Ruleta lista · racha de %d dias" % Progreso.racha, 4.0)
 	if _probe:
 		_run_probe()
 	elif _shots:
@@ -199,7 +218,7 @@ func _build_environment() -> void:
 	# Colores vivos y comodos (no belico): un empujon de saturacion sobre el
 	# filmic, que de por si apaga el color. Las texturas y el relieve se mantienen.
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.16
+	env.adjustment_saturation = 1.26   # mas color: era 1.16
 	env.adjustment_contrast = 1.06
 	env.adjustment_brightness = 1.0
 
@@ -371,6 +390,14 @@ func _build_scenery() -> void:
 	_build_pradera(rng, half)
 	_build_scatter(rng, half)
 
+	var atr: Node3D = AtrezzoScript.new()
+	atr.name = "Atrezzo"
+	add_child(atr)
+	atr.construir(half, rng)
+	# Cientos de piezas sueltas fundidas en una malla por material: si no,
+	# cada flor de jardinera era un dibujado.
+	Build.fusionar(atr)
+
 
 ## Vegetacion y detalle esparcidos por el campo: hierba, flores y guijarros.
 ## Tres MultiMeshes mas, para que el suelo deje de ser tierra vacia de beta.
@@ -397,9 +424,10 @@ func _build_scatter(rng: RandomNumberGenerator, half: float) -> void:
 	lmm.transform_format = MultiMesh.TRANSFORM_3D
 	lmm.use_colors = true
 	lmm.mesh = flower
-	lmm.instance_count = 150
-	var petals := [Color(1.0, 0.95, 0.55), Color(0.98, 0.98, 0.98), Color(0.95, 0.62, 0.80), Color(0.80, 0.70, 0.98)]
-	for i in 150:
+	lmm.instance_count = 260
+	var petals := [Color(1.0, 0.90, 0.35), Color(0.98, 0.98, 0.98), Color(1.0, 0.50, 0.75), Color(0.75, 0.60, 1.0),
+		Color(1.0, 0.35, 0.30), Color(0.45, 0.65, 1.0)]
+	for i in 260:
 		var p := Vector3(rng.randf_range(-half - 1.0, half + 1.0), rng.randf_range(0.02, 0.10), rng.randf_range(-half - 1.0, half + 1.0))
 		var sc := rng.randf_range(0.8, 1.4)
 		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc))
@@ -496,9 +524,10 @@ func _build_pradera(rng: RandomNumberGenerator, half: float) -> void:
 	fmm.transform_format = MultiMesh.TRANSFORM_3D
 	fmm.use_colors = true
 	fmm.mesh = _flower_mesh()
-	fmm.instance_count = 600
-	var petals := [Color(1.0, 0.92, 0.40), Color(0.98, 0.98, 0.96), Color(0.98, 0.70, 0.30), Color(0.85, 0.72, 1.0)]
-	for i in 600:
+	fmm.instance_count = 1200
+	var petals := [Color(1.0, 0.88, 0.25), Color(0.98, 0.98, 0.96), Color(1.0, 0.55, 0.18), Color(0.80, 0.55, 1.0),
+		Color(0.98, 0.28, 0.32), Color(0.40, 0.60, 1.0), Color(1.0, 0.50, 0.78)]
+	for i in 1200:
 		var dist := f + 0.5 + pow(rng.randf(), 1.4) * 30.0
 		var t := rng.randf_range(-half - 40.0, half + 40.0)
 		var p: Vector3
@@ -871,12 +900,16 @@ func _build_portera(half: float) -> void:
 	l.pixel_size = 0.0042
 	l.position = Vector3(gx, 2.8, z + 0.22)
 	l.double_sided = false
+	var pix := l.pixel_size
+	Build.encajar(l, 3.4, 0.5)
 	add_child(l)
 	var l2 := l.duplicate() as Label3D
+	l2.pixel_size = pix
 	l2.text = "CAMPO"
 	l2.position = Vector3(gx, 2.8, z - 0.22)
 	l2.rotation.y = PI
 	add_child(Build.mi(Build.caja(Vector3(1.6, 0.5, 0.06)), Assets.plastic_light_mat, Vector3(gx, 2.8, z - 0.18)))
+	Build.encajar(l2, 1.6, 0.5)
 	add_child(l2)
 
 
@@ -988,7 +1021,7 @@ func _do_dump() -> void:
 ## de entrega y el genero entra en el almacen para las plantas de procesado.
 func _deliver(n: int, del_jugador: bool) -> int:
 	delivered += n
-	var pay := int(round(n * Cfg.COIN_PER_CROP * Seeds.pay_mult()))
+	var pay := int(round(n * Cfg.COIN_PER_CROP * Seeds.pay_mult() * (2.0 if _boost_t > 0.0 else 1.0)))
 	money += pay
 	var sobra: int = farm.add_stock(n)
 	deposit.receive(n)
@@ -1105,6 +1138,25 @@ func _do_skin(i: int) -> void:
 	_save()
 
 
+## Ropa del personaje: la piel es libre; manga y guante se compran una vez.
+func _do_ropa(kind: String, i: int) -> void:
+	if kind != "piel" and not Progreso.owns_ropa(kind, i):
+		var lista: Array = Progreso.MANGAS if kind == "manga" else Progreso.GUANTES
+		var cost := int(lista[i]["cost"])
+		if money < cost:
+			return
+		money -= cost
+		Progreso.unlock_ropa(kind, i)
+		Sfx.coin()
+	else:
+		Sfx.click()
+	Progreso.set_ropa(kind, i)
+	player.tool_view.refresh_skin()
+	hud.set_shop(true, money, player.tool_level)
+	_refresh_all()
+	_save()
+
+
 func _on_picked(n: int, _where: Vector3) -> void:
 	hud.flash_reticle()
 	# Un pop por ventana de 75 ms: a 26 zanahorias/s sonaba a ametralladora.
@@ -1112,6 +1164,17 @@ func _on_picked(n: int, _where: Vector3) -> void:
 		Sfx.pop(n, _is_vacuum())
 		_pop_cd = 0.075
 	Seeds.drop(n)
+	# Combo: cada hito de 25 seguidas paga una propina que crece con el combo.
+	var antes := _combo
+	_combo += n
+	_combo_t = 0.0
+	var bono := 0
+	if _combo / COMBO_HITO > antes / COMBO_HITO:
+		bono = 5 + _combo / 5
+		money += bono
+		hud.update_money(money)
+		Sfx.coin()
+	hud.update_combo(_combo, bono)
 
 
 ## Aspirador de huerta y Recolector LSD-9 aspiran; el resto se usa a mano.
@@ -1195,6 +1258,8 @@ func _on_sector_completed(s: int) -> void:
 
 func _refresh_all() -> void:
 	hud.update_money(money)
+	if ruleta:
+		hud.set_ruleta(ruleta.disponible())
 	hud.update_field(field.field_percent())
 	hud.update_tool(Cfg.TOOLS[player.tool_level]["name"])
 	hud.update_load(player.load_now, player.capacity())
@@ -1239,7 +1304,16 @@ func _process(dt: float) -> void:
 	player.input_move = hud.move_vec
 	player.running = hud.move_run
 	player.input_look += hud.consume_look()
-	player.menu_open = hud.shop_visible() or hud.seeds_visible() or hud.options_visible()
+	player.menu_open = hud.shop_visible() or hud.seeds_visible() or hud.options_visible() or ruleta.visible
+
+	if _combo > 0:
+		_combo_t += dt
+		if _combo_t > COMBO_VENTANA:
+			_combo = 0
+			hud.update_combo(0)
+	if _boost_t > 0.0:
+		_boost_t = maxf(_boost_t - dt, 0.0)
+		hud.update_boost(_boost_t)
 
 	deposit.tick(dt, player.position)
 	farm.tick(dt)
@@ -1355,3 +1429,50 @@ func _run_probe() -> void:
 	probe.name = "Probe"
 	add_child(probe)
 	probe.run(self)
+
+
+# --------------------------------------------------------------------- ruleta ---
+
+func _abrir_ruleta() -> void:
+	if hud.shop_visible():
+		hud.set_shop(false, money, player.tool_level)
+	if hud.seeds_visible():
+		hud.set_seeds(false)
+	if hud.options_visible():
+		hud.set_options(false)
+	player.holding = false
+	ruleta.abrir()
+
+
+func _on_premio(i: int) -> void:
+	var p: Dictionary = Progreso.PREMIOS[i]
+	var n := int(p["n"])
+	match String(p["kind"]):
+		"coins":
+			var got := int(round(n * Progreso.racha_mult()))
+			money += got
+			Sfx.coin()
+		"seeds":
+			Seeds.drop(n)
+			Sfx.seeds()
+		"boost":
+			_boost_t += float(n)
+			hud.update_boost(_boost_t)
+			Sfx.fanfare()
+		"ropa":
+			var r := Progreso.ropa_sorpresa()
+			if r.is_empty():
+				money += 300
+				hud.toast("Ya lo tienes todo: 300 monedas en su lugar", 2.6)
+			else:
+				Progreso.unlock_ropa(r[0], r[1])
+				Progreso.set_ropa(r[0], r[1])
+				player.tool_view.refresh_skin()
+				var lista: Array = Progreso.MANGAS if r[0] == "manga" else Progreso.GUANTES
+				hud.toast("%s nueva: %s · ya la llevas puesta" % ["Manga" if r[0] == "manga" else "Guante", lista[r[1]]["name"]], 3.0)
+			Sfx.fanfare()
+		"respin":
+			Progreso.tirada_extra = true
+			Sfx.coin()
+	_refresh_all()
+	_save()
