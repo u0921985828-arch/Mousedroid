@@ -13,3 +13,6 @@ server/*.spec
 .DS_Store
 Thumbs.db
 .modo-absoluto/
+
+# APK de prueba generada localmente (no es codigo)
+salida/
