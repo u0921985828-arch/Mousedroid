@@ -64,6 +64,11 @@ var mmi: Array[MultiMeshInstance3D] = []
 ## que no hay un dibujado mas, solo triangulos menos.
 var mm_far: Array[MultiMesh] = []
 var mmi_far: Array[MultiMeshInstance3D] = []
+## Si el sector proyecta sombra ahora mismo. Se guarda para no reescribir
+## `cast_shadow` en los 81 sectores cada cuadro: asignarlo marca el MultiMesh
+## como sucio y el servidor lo vuelve a subir, que es justo lo que se venia a
+## ahorrar.
+var _echa_sombra := PackedByteArray()
 ## Piezas de otros nodos que se apagan con el mismo descarte, una por sector.
 ## Las matas del fondo de los surcos entran aqui: eran un solo MultiMesh de
 ## 17 496 piezas que se dibujaba entero mirase uno a donde mirase.
@@ -226,6 +231,9 @@ func _build_ridges() -> void:
 func _build_nodes() -> void:
 	mm.clear(); mmi.clear(); slot_crop.clear(); holes_mm.clear(); holes_mmi.clear()
 	mm_far.clear(); mmi_far.clear()
+	# Nacen con sombra: es el estado con el que se crea el MultiMeshInstance3D.
+	_echa_sombra.resize(Cfg.SECTORS)
+	_echa_sombra.fill(1)
 	for s in Cfg.SECTORS:
 		# --- cultivos del sector
 		var m := MultiMesh.new()
@@ -292,10 +300,12 @@ func _build_nodes() -> void:
 ## solo quita lo que queda detras; mirando al campo entero seguian entrando los
 ## 81 sectores. Se mide del borde del sector, no del centro, para que no
 ## desaparezca un sector que se tiene al lado. Devuelve cuantos quedan.
-func cull(desde: Vector3, lejos := Cfg.CULL_DIST, fino := Cfg.LOD_DIST) -> int:
+func cull(desde: Vector3, lejos := Cfg.CULL_DIST, fino := Cfg.LOD_DIST,
+		sombra := Cfg.SOMBRA_DIST) -> int:
 	var n := 0
 	var l2 := lejos * lejos
 	var g2 := fino * fino
+	var s2 := sombra * sombra
 	for s in mmi.size():
 		var c := Cfg.sector_center(s)
 		# Distancia al rectangulo del sector (0 si se esta dentro).
@@ -309,6 +319,13 @@ func cull(desde: Vector3, lejos := Cfg.CULL_DIST, fino := Cfg.LOD_DIST) -> int:
 		var fina := d2 <= g2
 		mmi[s].visible = fina
 		holes_mmi[s].visible = fina
+		# La sombra se apaga antes que la malla buena: un sector se sigue viendo
+		# con todo detalle a 26 m pero ya no entra en el mapa de sombras.
+		var ech: int = 1 if fina and d2 <= s2 else 0
+		if _echa_sombra[s] != ech:
+			_echa_sombra[s] = ech
+			mmi[s].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ech == 1 \
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mmi_far[s].visible = cerca and not fina
 		ridges_mmi[s].visible = cerca
 		if s < extra.size():

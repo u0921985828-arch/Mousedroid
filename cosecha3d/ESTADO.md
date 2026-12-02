@@ -281,3 +281,21 @@ hacer el recorrido que hace en el cielo y cómo aplica luz y sombra».
 - No hay un solo fichero de audio en el proyecto: todo se sintetiza en `Sfx.gd`.
   Para sonido real hacen falta samples.
 - Firma de release: `cosecha.keystore` sigue sin contraseña conocida.
+
+## Turno 2 dic (l) · sombra de cultivo por distancia propia
+
+- `Cfg.SOMBRA_DIST = 14` y `Quality.SOMBRA = [0,0,8,11,14]`: tercera banda de
+  distancia, por debajo del detalle (`LOD`) y del descarte (`CULL`). `cull()`
+  apaga `cast_shadow` del MultiMesh del sector fuera de esa banda, con memoria
+  por sector (`_echa_sombra`) para no reescribirlo cada cuadro.
+- Delta estatico medido por la sonda: de 10 sectores con detalle, **4** entran
+  ahora en el mapa de sombras en vez de 10. Son 1400 → 560 zanahorias, 226 800 →
+  90 720 triangulos fuera del mapa, un **60 % menos**. Es coste estatico (malla
+  x instancias), que no depende de la tarjeta.
+- **No se pudo medir en fps aqui**: 112,09 ms antes, 112,36 ms despues. Bajo
+  llvmpipe el regulador cae a un escalon sin sombra ninguna, asi que el mapa de
+  sombras no se estaba dibujando en la medida. La cifra de fps de este cambio
+  solo sale de un movil.
+- Sonda: 168 → **170 comprobaciones, 0 fallos**. Captura `sol-09.5-campo`: las
+  sombras de caballon y las zanahorias de al lado siguen ahi, sin corte visible
+  donde la banda acaba.

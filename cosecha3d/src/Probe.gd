@@ -704,6 +704,27 @@ func _render() -> void:
 		"%.0f m de sombra, %.0f m de descarte" % [m.sun.directional_shadow_max_distance, Quality.cull_dist()])
 	# El corte duro del borde se interpola en el ultimo tramo.
 	_ok("sombra: el borde se desvanece, no se corta", m.sun.directional_shadow_fade_start < 1.0)
+	# La zanahoria sale del mapa de sombras antes que de la malla buena: si la
+	# sombra llegara mas lejos que el detalle, se estaria pagando el mapa por
+	# piezas que ya se dibujan con la malla de 33 triangulos.
+	var sombra_corta := true
+	for t in 5:
+		if Quality.SOMBRA[t] > Quality.LOD[t]:
+			sombra_corta = false
+	_ok("sombra de cultivo: no llega mas lejos que el detalle", sombra_corta,
+		"%.0f m de sombra, %.0f m de detalle en Maxima" % [Quality.SOMBRA[4], Quality.LOD[4]])
+	# Y en marcha: contados los sectores que de verdad entran en el mapa.
+	m.field.cull(m.player.position, Cfg.CULL_DIST, Cfg.LOD_DIST, Cfg.SOMBRA_DIST)
+	var con_sombra := 0
+	var finos := 0
+	for s in m.field.mmi.size():
+		if m.field.mmi[s].visible:
+			finos += 1
+			if m.field.mmi[s].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+				con_sombra += 1
+	_ok("sombra de cultivo: solo los sectores de al lado la proyectan",
+		con_sombra >= 1 and con_sombra <= finos,
+		"%d sectores con sombra de %d dibujados con detalle" % [con_sombra, finos])
 	# El sol ya no es un angulo fijo: la hora manda. Lo que se comprueba es que
 	# el recorrido sea coherente, no que coincida con una constante.
 	_ok("el sol sale de la hora (una sola fuente)",

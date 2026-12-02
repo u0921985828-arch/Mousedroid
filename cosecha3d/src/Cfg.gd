@@ -30,6 +30,12 @@ const CULL_DIST := 72.0
 ## Hasta aqui la zanahoria buena (162 triangulos); de ahi a CULL_DIST, la
 ## barata. Son los dos sectores de alrededor, que es lo que se pisa.
 const LOD_DIST := 26.0
+## Y hasta donde la zanahoria proyecta sombra. Es la mas corta de las tres a
+## proposito: una zanahoria mide 11 cm y su sombra a 14 m son dos pixeles, pero
+## el coste de meterla en el mapa de sombras es el mismo que el de un arbol.
+## Lo que dibuja el relieve del campo es la sombra del caballon y la del
+## jugador, no la de cada pieza suelta.
+const SOMBRA_DIST := 14.0
 const FIELD_SIZE := GRID * SECTOR_SIZE
 const CROPS_PER_SECTOR := 140         ## 10 surcos de 14
 const CROPS_TOTAL := SECTORS * CROPS_PER_SECTOR   ## 11340

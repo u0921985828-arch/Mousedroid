@@ -21,6 +21,9 @@ const WINDOW := 28
 const CULL := [40.0, 48.0, 56.0, 64.0, 72.0]
 ## Y hasta donde va la zanahoria buena; mas alla, la de 33 triangulos.
 const LOD := [10.0, 14.0, 18.0, 22.0, 26.0]
+## Y hasta donde la zanahoria entra en el mapa de sombras. En los dos
+## escalones de abajo no hay sombra ninguna, asi que la cifra no se usa.
+const SOMBRA := [0.0, 0.0, 8.0, 11.0, 14.0]
 
 var tier := 4
 ## El escalon que elige el jugador es un techo: el regulador puede bajar
@@ -55,6 +58,11 @@ func cull_dist() -> float:
 ## Distancia a la que la zanahoria pasa a la malla barata.
 func lod_dist() -> float:
 	return LOD[clampi(tier, 0, 4)]
+
+
+## Distancia a la que la zanahoria deja de proyectar sombra.
+func sombra_dist() -> float:
+	return SOMBRA[clampi(tier, 0, 4)]
 
 
 func bind(env: Environment, sun: DirectionalLight3D) -> void:

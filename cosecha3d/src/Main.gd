@@ -1573,7 +1573,8 @@ func _process(dt: float) -> void:
 	_cull_t -= dt
 	if _cull_t <= 0.0:
 		_cull_t = 0.3
-		field.cull(player.position, Quality.cull_dist(), Quality.lod_dist())
+		field.cull(player.position, Quality.cull_dist(), Quality.lod_dist(),
+			Quality.sombra_dist())
 	deposit.tick(dt, player.position)
 	farm.tick(dt)
 	_tick_rings(dt)
