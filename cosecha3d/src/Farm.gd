@@ -18,6 +18,7 @@ signal changed()
 
 var field: Field
 var deposit: Deposit
+var acarreo: Node                 ## Acarreo: transporte visible de las entregas
 var stock := 0
 var maquinas: Array = []          ## nodos Machine por nivel (null si no esta)
 var plantas := PackedByteArray()  ## 1 si la planta i esta construida
@@ -77,6 +78,7 @@ func add_machine(i: int) -> void:
 	m.field = field
 	m.deposit = deposit
 	m.farm = self
+	m.acarreo = acarreo
 	m.parking = parking_of(i)
 	m.name = "Maquina%d" % i
 	add_child(m)
@@ -227,6 +229,8 @@ func reset() -> void:
 			maquinas[i].queue_free()
 			maquinas[i] = null
 	_claims.clear()
+	if acarreo != null:
+		acarreo.vaciar()
 	for i in plantas.size():
 		if plant_owned(i):
 			plantas[i] = 0

@@ -15,6 +15,7 @@ var tier := 0
 var field: Field
 var deposit: Deposit
 var farm: Node                     ## Farm: reparte los sectores
+var acarreo: Node                  ## Acarreo: la carga que vuela de la tolva al granero
 var parking := Vector3.ZERO
 
 var carga := 0
@@ -110,14 +111,11 @@ func tick(dt: float) -> void:
 			if _seguir(dt, false):
 				estado = "descarga"
 				_wait = 2.2
+				_vuelca()
 		"descarga":
 			_wait -= dt
 			_girar_hacia(deposit.global_position, dt)
 			if _wait <= 0.0:
-				if carga > 0:
-					delivered.emit(carga)
-				carga = 0
-				_llenar_tolva()
 				if sector >= 0 and not _sector_agotado():
 					_ruta = _ruta_al_campo(_inicio_pasada())
 					estado = "ida"
@@ -128,6 +126,19 @@ func tick(dt: float) -> void:
 				estado = "patio"
 				_wait = 1.0
 	_animar(dt)
+
+
+## La tolva vuelca: lo que lleva sale del tope y cuenta al caer en el monton.
+func _vuelca() -> void:
+	var n := carga
+	carga = 0
+	_llenar_tolva()
+	if n > 0 and acarreo != null:
+		acarreo.enviar(position + Vector3(0, 1.6, 0), deposit.punto_pila(), n, 1.6, Callable(self, "_entregado"))
+
+
+func _entregado(n: int) -> void:
+	delivered.emit(n)
 
 
 func _buscar_sector() -> void:

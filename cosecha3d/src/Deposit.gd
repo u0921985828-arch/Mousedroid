@@ -37,6 +37,7 @@ var _wobble := 0.0                ## coletazo de los portones al recibir cosecha
 var _stock := 0
 var _shown := 0.0                 ## el monton crece suave, no a saltos
 var _cuerpo: Node3D               ## toda la obra: lo que tiembla al recibir
+var _bascula: Label3D             ## visor de la bascula: el peso de la ultima entrega
 
 
 func _ready() -> void:
@@ -297,6 +298,16 @@ func _build_interior() -> void:
 	# Carretilla de mano y bascula junto al monton: dicen "aqui se trabaja".
 	# Bascula de plataforma: chapa con filo naranja, columna y visor inclinado.
 	_cuerpo.add_child(Build.mi(Build.caja_bisel(Vector3(1.2, 0.08, 1.2), 0.03), A.steel_dark_mat, Vector3(2.2, 0.05, -0.9)))
+	# Visor de la bascula: digitos ambar sobre la chapa.
+	_bascula = Label3D.new()
+	_bascula.text = "0.0 kg"
+	_bascula.font = Cfg.fuente("Black")
+	_bascula.font_size = 40
+	_bascula.pixel_size = 0.0032
+	_bascula.modulate = Color(1.0, 0.72, 0.2)
+	_bascula.position = Vector3(2.2, 0.12, -0.9)
+	_bascula.rotation.x = -PI * 0.5
+	add_child(_bascula)
 	_cuerpo.add_child(Build.mi(Build.caja(Vector3(1.24, 0.03, 0.05)), A.plastic_light_mat, Vector3(2.2, 0.1, -0.29)))
 	_cuerpo.add_child(Build.mi(Build.tubo(0.035, 1.0, 8), A.steel_dark_mat, Vector3(2.2, 0.55, -1.46)))
 	_cuerpo.add_child(Build.mi(Build.caja_bisel(Vector3(0.36, 0.24, 0.1), 0.03), A.plastic_mat, Vector3(2.2, 1.1, -1.42), Vector3(-0.45, 0, 0)))
@@ -366,15 +377,23 @@ func near(p: Vector3) -> bool:
 	return p.distance_to(global_position) <= Cfg.DUMP_RADIUS
 
 
+## Donde cae la carga dentro de la nave: encima del monton de recepcion.
+func punto_pila() -> Vector3:
+	return global_position + Vector3(0.0, 0.8, -3.1)
+
+
 ## Punto delante del porton donde descargan las maquinas.
 func unload_point() -> Vector3:
 	return global_position + Vector3(0, 0, 5.0)
 
 
-## Llegada de cosecha: solo efecto. El recuento lo lleva Farm (set_stock).
-func receive(_n: int) -> void:
+## Llegada de cosecha: la bascula marca el peso y el granero da el golpe.
+## El recuento lo lleva Farm (set_stock).
+func receive(n: int) -> void:
 	_bump = 1.0
 	_wobble = 1.0
+	if _bascula:
+		_bascula.text = "%.1f kg" % (n * Cfg.KG_ZANAHORIA)
 
 
 ## Cuanto hay almacenado: lo dibujan el monton y los palots.

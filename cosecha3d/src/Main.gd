@@ -36,6 +36,7 @@ var raid: Node3D
 var delivered := 0
 var played := 0.0
 var deposit_placed := false
+var acarreo: Node                ## transporte visible: lo que vuela no cuenta hasta llegar
 var current_sector := -1
 
 var _save_t := 0.0
@@ -81,9 +82,14 @@ func _ready() -> void:
 	add_child(deposit)
 	_place_granero()
 
+	acarreo = (preload("res://src/Acarreo.gd") as GDScript).new()
+	acarreo.name = "Acarreo"
+	add_child(acarreo)
+
 	farm = FarmScript.new()
 	farm.name = "Granja"
 	add_child(farm)
+	farm.acarreo = acarreo
 	farm.setup(field, deposit)
 	farm.delivered.connect(func(n: int) -> void: _deliver(n, false))
 	farm.paid.connect(func(c: int) -> void:
@@ -981,6 +987,8 @@ func _load() -> void:
 
 
 func _save() -> void:
+	if acarreo != null:
+		acarreo.completar_todo()
 	SaveGame.save({
 		"seed": field.world_seed,
 		"money": money,
@@ -1027,9 +1035,15 @@ func _do_dump() -> void:
 	var n := player.dump()
 	if n <= 0:
 		return
+	# La carga sale de la boquilla y cae en el monton: cuenta y cobra al llegar.
+	acarreo.enviar(player.punto_carga(), deposit.punto_pila(), n, 0.9, Callable(self, "_llega_carga"))
+
+
+## Llegada de la carga del jugador: se pesa, se cobra y se almacena.
+func _llega_carga(n: int) -> void:
 	var pay := _deliver(n, true)
 	Sfx.dump(n)
-	hud.toast("%d zanahorias · +%d monedas · semillero x%.2f" % [n, pay, Seeds.pay_mult()], 2.0)
+	hud.toast("%d zanahorias · %.1f kg · +%d monedas · semillero x%.2f" % [n, n * Cfg.KG_ZANAHORIA, pay, Seeds.pay_mult()], 2.0)
 	_refresh_all()
 
 

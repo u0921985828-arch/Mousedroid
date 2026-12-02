@@ -140,3 +140,20 @@ Pendientes (ordenados por lo que más se nota):
 5. Filo del surco algo dentado con sol rasante (textura triplanar del caballón).
 6. Economía no reajustada a 140 por sector (+40 % de monedas por sector).
 7. Rendimiento en móvil sin medir (5040 cultivos, música en hilo, animales).
+
+## Turno 2 dic (d) · pedidos de Eddie (plan con pesos, sin APK)
+
+Estado de partida: cambios de transporte visible y báscula escritos (`Acarreo.gd`, `Machine._vuelca`,
+`Deposit.receive` con peso, `Player.punto_carga`, `Hud` «Vaciar x kg») SIN probe todavía. No commiteados.
+
+- [ ] (2) Transporte: probe + captura de la descarga (jugador y maquina) ya escrito
+- [ ] (4) Herramientas de recolección: forma, color y escala propias por herramienta
+- [ ] (6) Sonido: música de fondo real, SFX de paso, salto, recogida, golpe y vaciado
+- [ ] (2) Controles: salto (botón táctil y tecla)
+- [ ] (5) Colisión: granero, vallas, puertas y edificios son sólidos
+- [ ] (6) Recolección desde cualquier punto del campo, sin avanzar por cuadros de sector
+- [ ] (4) Campo mucho más extenso
+- [ ] (6) Entorno: montaña en un lado, valle en el otro, animales fuera del recinto (caballos, vacas)
+- [ ] (3) Triángulo de zona de recogida: solo el visual, sin tapar al personaje; ajustable en Ajustes
+- [ ] (4) Menú: «Taller» de mejoras separado de «Ajustes» del juego; apartados ordenados
+- [ ] (3) Verificación: probe, capturas, 854x480; APK solo cuando Eddie lo pida

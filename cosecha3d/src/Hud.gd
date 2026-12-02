@@ -926,7 +926,7 @@ func _refresh_context() -> void:
 		_btn_dump.scale = Vector2(0.86, 0.86)
 		create_tween().tween_property(_btn_dump, "scale", Vector2.ONE, 0.22) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_dump_txt.text = "Vaciar %d" % _load_now
+	_dump_txt.text = "Vaciar %.1f kg" % (_load_now * Cfg.KG_ZANAHORIA)
 	if can:
 		_hint.text = ""
 	elif _load_now >= _load_cap:

@@ -28,6 +28,7 @@ const CELLS_PER_SECTOR := CELLS_PER_SIDE * CELLS_PER_SIDE
 
 # --- Economia ---------------------------------------------------------------
 const COIN_PER_CROP := 1.8            ## medido en v29
+const KG_ZANAHORIA := 0.11            ## peso medio de una zanahoria: lo que marca la bascula
 const SECTOR_REWARD_MIN := 120           ## antes 40: el sector de borde no pagaba casi nada
 const SECTOR_REWARD_MAX := 320
 

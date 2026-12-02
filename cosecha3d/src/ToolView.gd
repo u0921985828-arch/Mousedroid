@@ -507,6 +507,11 @@ func fling(world_pos: Vector3) -> void:
 
 ## Herramienta sin brazo para la mano del personaje en tercera persona. A
 ## mano limpia (nivel 0) no hay herramienta: null.
+## Punto de la boquilla en el mundo; sin modelo todavia, el propio nodo.
+func boquilla() -> Vector3:
+	return _nozzle_marker.global_position if _nozzle_marker else global_position
+
+
 func modelo_suelto(lv: int) -> Node3D:
 	if lv <= 0:
 		return null

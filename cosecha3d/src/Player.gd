@@ -96,6 +96,13 @@ func set_tool(lv: int, animate := true) -> void:
 	load_changed.emit(load_now, capacity())
 
 
+## De donde sale la carga: la boquilla, o la boca del conejo en tercera.
+func punto_carga() -> Vector3:
+	if tercera and personaje:
+		return personaje.call("boca")
+	return tool_view.boquilla()
+
+
 func dump() -> int:
 	var n := load_now
 	load_now = 0
