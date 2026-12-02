@@ -470,12 +470,16 @@ static func lomo_alto(u: float, v: float) -> float:
 ## Lomo de surco: la tierra levantada sobre la que va plantada una fila. De
 ## tamano unitario (1 x 1 x 1) para escalarlo por instancia en un MultiMesh.
 ## Largo en X, ancho en Z, alto en Y, apoyado en y = 0.
-static func lomo(segs := 7, lados := 5) -> ArrayMesh:
+static func lomo(segs := 10, lados := 8) -> ArrayMesh:
 	var key := "lomo:%d:%d" % [segs, lados]
 	if _cache.has(key):
 		return _cache[key]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Normal analitica, no `generate_normals`. Cada cuadro trae sus vertices
+	# propios, asi que ahi la normal sale plana por cara: con el sol rasante el
+	# filo del caballon se veia dentado, en facetas. Derivando la superficie la
+	# luz recorre el lomo seguida, y con la misma cuenta de triangulos.
 	for i in segs:
 		var u0 := float(i) / segs
 		var u1 := float(i + 1) / segs
@@ -488,11 +492,26 @@ static func lomo(segs := 7, lados := 5) -> ArrayMesh:
 			var q1 := Vector3(u1 - 0.5, lomo_alto(u1, v1), v1)
 			# El falso de la cresta se aclara: el sol bajo la pinta asi.
 			var c := Color.WHITE.darkened(0.14 * (1.0 - lomo_alto(u0, v0)))
-			_quad(st, p0, q0, q1, p1, c)
-	st.generate_normals()
+			_quad_n(st, p0, q0, q1, p1, c)
 	var m := st.commit()
 	_cache[key] = m
 	return m
+
+
+## Normal de la superficie del lomo en (u, v), por diferencias centradas.
+static func lomo_normal(u: float, v: float) -> Vector3:
+	const H := 0.004
+	var du := (lomo_alto(u + H, v) - lomo_alto(u - H, v)) / (2.0 * H)
+	var dv := (lomo_alto(u, v + H) - lomo_alto(u, v - H)) / (2.0 * H)
+	return Vector3(-du, 1.0, -dv).normalized()
+
+
+## Cuadro del lomo con la normal de la superficie en cada vertice.
+static func _quad_n(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	for v: Vector3 in [a, b, c, a, c, d]:
+		st.set_color(col)
+		st.set_normal(lomo_normal(v.x + 0.5, v.z))
+		st.add_vertex(v)
 
 
 ## Encaja un rotulo en su placa: baja pixel_size hasta que el texto (con su
@@ -507,3 +526,57 @@ static func encajar(l: Label3D, ancho: float, alto: float, margen := 0.86) -> vo
 	if sz.x <= 0.0 or sz.y <= 0.0:
 		return
 	l.pixel_size = minf(l.pixel_size, minf(ancho * margen / sz.x, alto * margen / sz.y))
+
+
+## Huella en planta de todo lo macizo que hay bajo `raiz`: para cada caja de
+## colision se devuelve `[Rect2 en XZ, altura de la cima]`. Los animales no
+## tienen navegacion y se movian por `global_position +=`, asi que atravesaban
+## las paredes del granero; con esto las rodean usando los MISMOS colisionadores
+## que paran al jugador, sin duplicar medidas de ningun edificio.
+static func estorbos(raiz: Node) -> Array:
+	var fuera: Array = []
+	_estorbo_rec(raiz, fuera)
+	return fuera
+
+
+static func _estorbo_rec(n: Node, fuera: Array) -> void:
+	if n is CollisionShape3D:
+		var cs := n as CollisionShape3D
+		var bs := cs.shape as BoxShape3D
+		if bs != null:
+			var c := cs.global_position
+			# Solo lo que de verdad estorba. El filtro de la cima deja fuera la
+			# losa del suelo, que es una caja de 2 m de canto enterrada hasta y=0:
+			# sin el, el mundo entero era un estorbo y nadie podia moverse.
+			if bs.size.y >= 0.6 and c.y + bs.size.y * 0.5 > 0.5:
+				fuera.append([Rect2(c.x - bs.size.x * 0.5, c.z - bs.size.z * 0.5,
+					bs.size.x, bs.size.z), c.y + bs.size.y * 0.5])
+	for h in n.get_children():
+		_estorbo_rec(h, fuera)
+
+
+## Empuja un paso de `desde` a `hacia` sin meterse en un estorbo: si el paso
+## entero no cabe, prueba solo en X y solo en Z (deslizar por la pared) y si
+## tampoco, se queda donde estaba. `alto` descarta lo que ya se vuela por encima.
+static func paso_libre(desde: Vector3, hacia: Vector3, estorbos: Array, margen := 0.18,
+		alto := 0.0) -> Vector3:
+	if estorbos.is_empty():
+		return hacia
+	if not _dentro(hacia, estorbos, margen, alto):
+		return hacia
+	var sx := Vector3(hacia.x, hacia.y, desde.z)
+	if not _dentro(sx, estorbos, margen, alto):
+		return sx
+	var sz := Vector3(desde.x, hacia.y, hacia.z)
+	if not _dentro(sz, estorbos, margen, alto):
+		return sz
+	return desde
+
+
+static func _dentro(p: Vector3, estorbos: Array, margen: float, alto: float) -> bool:
+	for e: Array in estorbos:
+		if alto > 0.0 and alto > float(e[1]):
+			continue
+		if (e[0] as Rect2).grow(margen).has_point(Vector2(p.x, p.z)):
+			return true
+	return false

@@ -10,9 +10,12 @@ extends Node3D
 ## - Descanso: se queda quieta, alerta, girando la cabeza.
 ## Nunca se aleja de su casa mas que `radio`.
 
+const Build := preload("res://src/Build.gd")
+
 var casa := Vector3.ZERO
 var radio := 5.0
 var jugador: Node3D
+var estorbos: Array = []                ## huellas de edificios que no atraviesa
 var color := Color(0.96, 0.95, 0.92)
 
 var _hambre := 0.4
@@ -108,7 +111,15 @@ func _andar_hacia(p: Vector3, vel: float, dt: float) -> bool:
 	if v.length() < 0.15:
 		return true
 	var dir := v.normalized()
-	global_position += dir * vel * dt
+	# Sin navegacion: se prueba el paso y, si da contra un edificio, desliza.
+	var antes := global_position
+	var sitio := Build.paso_libre(antes, antes + dir * vel * dt, estorbos, 0.22)
+	global_position = sitio
+	if sitio.is_equal_approx(antes):
+		# Pared de frente: a otro sitio, que si no se queda pegada empujando.
+		_destino = casa + Vector3(_rng.randf_range(-radio, radio), 0, _rng.randf_range(-radio, radio))
+		return true
+	dir = (sitio - antes).normalized()
 	rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), minf(dt * 8.0, 1.0))
 	var paso := sin(_t * vel * 14.0)
 	_patas[0].rotation.x = paso * 0.6

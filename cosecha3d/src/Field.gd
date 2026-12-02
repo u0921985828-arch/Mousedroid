@@ -62,6 +62,7 @@ var slot_crop: Array[PackedInt32Array] = []
 var alive_count := PackedInt32Array()
 var cells: Array = []                    ## [sector][celda] -> PackedInt32Array
 var holes_mm: Array[MultiMesh] = []
+var holes_mmi: Array[MultiMeshInstance3D] = []
 var sector_state := PackedByteArray()    ## 0 cerrado, 1 asignado, 2 completado
 
 # --- marcos: un solo MultiMesh para los 36 sectores (144 barras, 1 dibujado) -
@@ -205,7 +206,7 @@ func _build_ridges() -> void:
 
 
 func _build_nodes() -> void:
-	mm.clear(); mmi.clear(); slot_crop.clear(); holes_mm.clear()
+	mm.clear(); mmi.clear(); slot_crop.clear(); holes_mm.clear(); holes_mmi.clear()
 	for s in Cfg.SECTORS:
 		# --- cultivos del sector
 		var m := MultiMesh.new()
@@ -245,6 +246,27 @@ func _build_nodes() -> void:
 		hi.custom_aabb = inst.custom_aabb
 		add_child(hi)
 		holes_mm.append(hm)
+		holes_mmi.append(hi)
+
+
+## Apaga las piezas de los sectores lejanos. El descarte por frustum de Godot
+## solo quita lo que queda detras; mirando al campo entero seguian entrando los
+## 81 sectores. Se mide del borde del sector, no del centro, para que no
+## desaparezca un sector que se tiene al lado. Devuelve cuantos quedan.
+func cull(desde: Vector3, lejos := Cfg.CULL_DIST) -> int:
+	var n := 0
+	var l2 := lejos * lejos
+	for s in mmi.size():
+		var c := Cfg.sector_center(s)
+		# Distancia al rectangulo del sector (0 si se esta dentro).
+		var dx := maxf(absf(desde.x - c.x) - Cfg.SECTOR_SIZE * 0.5, 0.0)
+		var dz := maxf(absf(desde.z - c.z) - Cfg.SECTOR_SIZE * 0.5, 0.0)
+		var cerca := dx * dx + dz * dz <= l2
+		mmi[s].visible = cerca
+		holes_mmi[s].visible = cerca
+		if cerca:
+			n += 1
+	return n
 
 
 ## Elige las doradas con su propio generador (no toca el reparto del campo) y

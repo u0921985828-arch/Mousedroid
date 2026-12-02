@@ -19,6 +19,11 @@ var farm: Node3D
 const Terreno := preload("res://src/Terreno.gd")
 const ClimaScript := preload("res://src/Clima.gd")
 const FarmScript := preload("res://src/Farm.gd")
+## Altura del triangulo de recogida sobre el suelo: justo encima del caballon.
+const CONO_ALTO := 0.14
+## Huellas en planta de edificios y vallas, para que los bichos las rodeen.
+var _estorbos: Array = []
+var _cull_t := 0.0
 var hud: Hud
 var sun: DirectionalLight3D
 var env: Environment
@@ -127,7 +132,7 @@ func _ready() -> void:
 	var paisaje: Node3D = (preload("res://src/Paisaje.gd") as GDScript).new()
 	paisaje.name = "Paisaje"
 	add_child(paisaje)
-	paisaje.poblar(player)
+	paisaje.poblar(player, _estorbos)
 	ambiente.pasto = paisaje.pasto
 	# Parcela del vecino, junto al borde este de la finca (dentro del alcance del jugador).
 	raid = RaidScript.new()
@@ -797,7 +802,11 @@ func _rebuild_cone() -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.no_depth_test = true
+	# Con `no_depth_test` el triangulo se pintaba ENCIMA de la mano en primera
+	# persona: media mano amarilla. Ahora respeta la profundidad y en cambio
+	# flota por encima de la cresta del caballon, que es lo que lo tapaba.
+	mat.no_depth_test = false
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	m.surface_set_material(0, mat)
 	cone_mi.mesh = m
 
@@ -1501,6 +1510,10 @@ func _process(dt: float) -> void:
 			_metas_t = 0.4
 			_refresh_metas()
 
+	_cull_t -= dt
+	if _cull_t <= 0.0:
+		_cull_t = 0.3
+		field.cull(player.position)
 	deposit.tick(dt, player.position)
 	farm.tick(dt)
 	_tick_rings(dt)
@@ -1512,7 +1525,11 @@ func _process(dt: float) -> void:
 
 	# Huella del cono a los pies, girada con la camara.
 	var fwd := -player.cam.global_transform.basis.z
-	cone_mi.global_position = Vector3(player.position.x, 0.02, player.position.z)
+	# Por encima de la cresta del caballon (0.115) y siguiendo el relieve: con
+	# profundidad activa, a ras de suelo lo enterraban los surcos y las cuestas.
+	cone_mi.global_position = Vector3(player.position.x,
+		Terreno.altura(player.position.x, player.position.z) + CONO_ALTO,
+		player.position.z)
 	cone_mi.rotation.y = atan2(-fwd.x, -fwd.z)
 	cone_mi.visible = player.conduce == null and (Settings.zona == 2 or (Settings.zona == 1 and player.harvesting()))
 
@@ -1866,11 +1883,16 @@ func _toggle_vista() -> void:
 ## Moscas alrededor de la pila del granero (y del jugador si lleva carga) y
 ## gallinas en el patio. Cada una con su cerebro (Mosca.gd, Gallina.gd).
 func _build_animales() -> void:
+	# Huellas de todo lo macizo ya construido: los bichos no tienen navegacion,
+	# asi que rodean usando los mismos colisionadores que paran al jugador.
+	_estorbos = Build.estorbos(self)
+	var estorbos := _estorbos
 	var pila := Cfg.GRANERO_POS + Vector3(0, 0, -2.7)
 	for i in 5:
 		var m: Node3D = MoscaScript.new()
 		m.casa = pila
 		m.jugador = player
+		m.estorbos = estorbos
 		m.zumbido = ambiente.zumbido
 		add_child(m)
 	var colores := [Color(0.96, 0.95, 0.92), Color(0.62, 0.36, 0.18), Color(0.86, 0.62, 0.34),
@@ -1881,6 +1903,7 @@ func _build_animales() -> void:
 		g.casa = Cfg.GRANERO_POS + Vector3(7.0, 0, 6.0)
 		g.radio = 4.0
 		g.jugador = player
+		g.estorbos = estorbos
 		g.color = colores[i]
 		add_child(g)
 		gallinas.append(g)

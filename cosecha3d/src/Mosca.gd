@@ -19,8 +19,11 @@ extends Node3D
 
 enum { POSADA, VUELO, HUIDA }
 
+const Build := preload("res://src/Build.gd")
+
 var casa := Vector3.ZERO               ## fuente de olor principal (la pila del granero)
 var jugador: Node3D                    ## el que la espanta y, si lleva carga, la atrae
+var estorbos: Array = []               ## huellas de edificios que no atraviesa
 var zumbido: AudioStream
 
 var _estado := VUELO
@@ -145,7 +148,7 @@ func _vuelo(dt: float) -> void:
 		nuevo.y = clampf(nuevo.y + _rng.randf_range(-0.4, 0.4), -0.5, 0.5)
 		_rumbo = nuevo.normalized()
 	_vel = _vel.lerp(_rumbo * 2.4, minf(dt * 12.0, 1.0))
-	position += _vel * dt
+	position = _libre(position + _vel * dt)
 	position.y = clampf(position.y, 0.08, 2.6)
 	if _vel.length() > 0.01:
 		look_at(position + _vel, Vector3.UP)
@@ -154,6 +157,17 @@ func _vuelo(dt: float) -> void:
 		_estado = POSADA
 		_t_estado = 0.0
 		_vel = Vector3.ZERO
+
+
+## Una mosca no atraviesa una pared: si el paso da contra un muro mas alto que
+## ella, desliza y cambia de rumbo. `position.y` deja que vuele por encima de
+## lo bajo (un pretil, un palot) sin rodearlo.
+func _libre(hacia: Vector3) -> Vector3:
+	var p := Build.paso_libre(position, hacia, estorbos, 0.10, position.y)
+	if not p.is_equal_approx(hacia):
+		_rumbo = Vector3(-_rumbo.x, _rumbo.y, -_rumbo.z)
+		_t_sacada = 0.0
+	return p
 
 
 func _posada(dt: float) -> void:
@@ -167,7 +181,7 @@ func _posada(dt: float) -> void:
 
 
 func _huida(dt: float) -> void:
-	position += _vel * dt
+	position = _libre(position + _vel * dt)
 	_vel = _vel.lerp(_rumbo * 3.5, minf(dt * 3.0, 1.0))
 	position.y = clampf(position.y, 0.08, 3.5)
 	if _vel.length() > 0.01:

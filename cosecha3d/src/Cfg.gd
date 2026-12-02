@@ -16,6 +16,11 @@ static func sun_rotation() -> Vector3:
 	return Vector3(deg_to_rad(SUN_PITCH), deg_to_rad(SUN_YAW), 0.0)
 
 const SECTOR_SIZE := 20.0             ## metros de lado de un sector
+## Distancia a la que se dejan de dibujar las zanahorias de un sector. A 162
+## triangulos la pieza, el campo entero son 1,84 M de triangulos por cuadro:
+## mas de lo que traga un movil de gama media. Mas alla de esto la pieza mide
+## dos pixeles y lo que se ve es el caballon, que si se dibuja siempre.
+const CULL_DIST := 72.0
 const FIELD_SIZE := GRID * SECTOR_SIZE
 const CROPS_PER_SECTOR := 140         ## 10 surcos de 14
 const CROPS_TOTAL := SECTORS * CROPS_PER_SECTOR   ## 11340
@@ -27,7 +32,13 @@ const CELLS_PER_SIDE := int(SECTOR_SIZE / CELL)   ## 8
 const CELLS_PER_SECTOR := CELLS_PER_SIDE * CELLS_PER_SIDE
 
 # --- Economia ---------------------------------------------------------------
-const COIN_PER_CROP := 1.8            ## medido en v29
+## Medido en v29 con 100 cultivos por sector. Al pasar el sector a 140 surcos
+## x pieza, un sector pagaba un 40 % mas sin que subiera ni un precio: todas
+## las mejoras se abarataban de golpe. Se baja el pago por pieza para que un
+## sector siga valiendo los 180 de diseño (140 x 1.29) en vez de tocar las
+## cuatro tablas de precios.
+const COIN_PER_CROP := 1.29
+const SECTOR_PAGO := 180.0            ## lo que vale un sector entero, de diseño
 const GRAVEDAD := 9.81                ## m/s2, la de verdad
 const JUMP_SPEED := 4.1               ## m/s al saltar: 0,86 m de altura con g = 9,81 (v2 / 2g)
 const CONTROL_AIRE := 0.28            ## en el aire casi no se frena ni se gira: hay inercia

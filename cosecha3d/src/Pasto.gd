@@ -1,6 +1,7 @@
 extends Node3D
 
 const Terreno := preload("res://src/Terreno.gd")
+const Build := preload("res://src/Build.gd")
 ## Vaca o caballo de pasto, fuera de la valla. Sin class_name (ver Build.gd).
 ##
 ## Tres estados: pastar (cabeza al suelo), pasear (anda despacio a un sitio
@@ -10,6 +11,7 @@ const Terreno := preload("res://src/Terreno.gd")
 var tipo := "vaca"                 ## "vaca" | "caballo"
 var casa := Vector3.ZERO
 var radio := 10.0
+var estorbos: Array = []           ## huellas de edificios y vallas que no atraviesa
 var color := Color(0.96, 0.95, 0.92)
 var manchas := Color(0.10, 0.09, 0.09)
 var crin := Color(0.10, 0.07, 0.05)
@@ -145,8 +147,15 @@ func _andar(dt: float) -> void:
 		return
 	var dir := v.normalized()
 	var vel := 0.9 if tipo == "vaca" else 1.2
-	global_position += dir * vel * dt
+	var antes := global_position
+	var sitio := Build.paso_libre(antes, antes + dir * vel * dt, estorbos, 0.55)
+	if sitio.is_equal_approx(antes):
+		# Valla o pared de frente: a otro sitio de su prado.
+		_destino = casa + Vector3(_rng.randf_range(-radio, radio), 0, _rng.randf_range(-radio, radio))
+		return
+	global_position = sitio
 	global_position.y = Terreno.altura(global_position.x, global_position.z)
+	dir = (sitio - antes).normalized()
 	rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), minf(dt * 2.5, 1.0))
 	var ph := _t * vel * 3.2
 	_patas[0].rotation.x = sin(ph) * 0.5

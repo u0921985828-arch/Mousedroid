@@ -261,7 +261,7 @@ func _build_colinas_valle() -> void:
 
 ## Animales de pasto: vacas al oeste, caballos al este y al norte-este,
 ## siempre fuera de la valla.
-func poblar(jugador: Node3D) -> void:
+func poblar(jugador: Node3D, estorbos: Array = []) -> void:
 	var half := Cfg.FIELD_SIZE * 0.5
 	var manadas := [
 		["vaca", Vector3(-(half + 34.0), 0.0, 24.0), 11.0, 4],
@@ -279,6 +279,7 @@ func poblar(jugador: Node3D) -> void:
 			a.tipo = g[0]
 			a.casa = g[1]
 			a.radio = g[2]
+			a.estorbos = estorbos
 			var opts: Array = pelajes[g[0]]
 			a.color = opts[(i + int(absf(g[1].z))) % opts.size()]
 			add_child(a)

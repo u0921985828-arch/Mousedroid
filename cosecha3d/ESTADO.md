@@ -189,3 +189,26 @@ Estado de partida: cambios de transporte visible y báscula escritos (`Acarreo.g
 - Sonda: 141 comprobaciones, 0 fallos.
 - Verde entre bancales: una franja de pradera en cada surco (9 por sector, de linde a linde) y 24 matas por surco, además de las lindes entre sectores.
 - Monte rehecho: cerro de 52 m más ancho, detalle fino, manchas de color, pinos de dos pisos en bosquetes (`Terreno._arboles`); se quitan los pinos lejanos oscuros.
+
+## Turno 2 dic (i) · la lista de pendientes
+
+- Triángulo de recogida: tenía `no_depth_test`, así que se pintaba ENCIMA de la mano en primera
+  persona. Ahora respeta la profundidad y flota a 0,14 m, por encima de la cresta del caballón
+  (que era lo que lo enterraba a ras de suelo), siguiendo `Terreno.altura`.
+- Animales con estorbos: `Build.estorbos()` saca la huella en planta de TODOS los colisionadores
+  de caja ya construidos (los mismos que paran al jugador) y `Build.paso_libre()` desliza el paso.
+  Lo usan gallinas, moscas (con filtro de altura: por encima del tejado se vuela) y vacas/caballos.
+  El filtro de cima deja fuera la losa del suelo, que es una caja de 2 m enterrada hasta y=0.
+- Filo del caballón: `Build.lomo` ya no usa `generate_normals` (daba normal plana por cara, de ahí
+  las facetas con sol rasante) sino la normal analítica de la superficie, y sube a 10x8.
+- Economía reajustada a 140 por sector: `COIN_PER_CROP` 1,8 -> 1,29, así un sector sigue valiendo
+  los 180 de diseño sin tocar las cuatro tablas de precios (antes todas las mejoras se abarataban
+  un 40 % de golpe al pasar el sector de 100 a 140 piezas). `Cfg.SECTOR_PAGO` deja la cifra escrita.
+- Rendimiento medido de verdad (xvfb, X11): el reparto sale en `--probe` (`-- rendimiento`).
+  El campo son 1,94 M de triángulos (162 por pieza x 11 340). Añadido descarte por distancia
+  (`Field.cull`, `Cfg.CULL_DIST` 72 m, cada 0,3 s): el descarte por frustum solo quitaba lo de
+  detrás. El tiempo por cuadro de este contenedor es llvmpipe (render por software) y NO dice nada
+  de un móvil: se deja como dato, no como comprobación. Lo que sí vale y se comprueba son las
+  primitivas y los dibujados por cuadro.
+- Ya estaban hechos de turnos anteriores, revisados: herramienta en tercera persona (escala 2,2 en
+  `Personaje.poner_herramienta`) y volumen de música/efectos en Ajustes.

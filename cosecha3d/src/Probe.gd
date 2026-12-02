@@ -44,6 +44,7 @@ func _go() -> void:
 	_granja()
 	_render()
 	await _controles()
+	await _rendimiento()
 	print("----------------------------------------------------------")
 	print("  %d comprobaciones, %d fallos" % [checks, fails])
 	print("==========================================================\n")
@@ -662,6 +663,7 @@ func _render() -> void:
 	_ok("malas: la tirada sale cerca de la probabilidad", absf(frac - Cfg.prob_mala()) < 0.012, "%.3f de %.3f" % [frac, Cfg.prob_mala()])
 	Cfg.sin_malas = true
 	_relieve()
+	_estorbos()
 	_metas()
 	_ok("malas: sin azar no sale ninguna", Cfg.tirar_malas(1000) == 0)
 	var dinero0: int = m.money
@@ -674,6 +676,21 @@ func _render() -> void:
 	_ok("cultivos: se vuelve a la zanahoria", Cfg.cultivo()["id"] == "zanahoria" and _tris(Assets.carrot_mesh) > 0)
 	_num("relieve: normal del suelo", "%s" % ("mapa de ruido real" if Assets.ground_mat.normal_texture != null else "PLANO"))
 	_ok("el suelo tiene relieve fino (normal map)", Assets.ground_mat.normal_enabled and Assets.ground_mat.normal_texture != null)
+	# Filo del caballon: normal analitica, no plana por cara (sol rasante).
+	const BB := preload("res://src/Build.gd")
+	_ok("caballon: la cresta mira arriba", BB.lomo_normal(0.5, 0.0).dot(Vector3.UP) > 0.99)
+	var flanco := BB.lomo_normal(0.5, 0.42)
+	_ok("caballon: el flanco se tumba hacia fuera", flanco.z > 0.5 and flanco.dot(Vector3.UP) < 0.8, "%.2f arriba" % flanco.dot(Vector3.UP))
+	var arr: Array = Assets.ridge_mesh.surface_get_arrays(0)
+	var nor: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	# Sombreado plano = las tres normales de un triangulo iguales. Aqui cada
+	# vertice lleva la de su punto, asi que dentro de cada cara difieren.
+	var suaves := 0
+	var caras := nor.size() / 3
+	for k in caras:
+		if not nor[k * 3].is_equal_approx(nor[k * 3 + 1]) and not nor[k * 3 + 1].is_equal_approx(nor[k * 3 + 2]):
+			suaves += 1
+	_ok("caballon: la luz lo recorre seguido (sin facetas)", suaves == caras, "%d de %d caras" % [suaves, caras])
 	_ok("acabado limpio: sin sombreado en escalones", Assets.ground_mat.diffuse_mode != BaseMaterial3D.DIFFUSE_TOON and Assets.metal_mat.diffuse_mode != BaseMaterial3D.DIFFUSE_TOON)
 	_ok("acabado limpio: sin contorno de tinta", Assets.metal_mat.next_pass == null and Assets.plastic_mat.next_pass == null)
 	_ok("sombras nitidas del sol", m.sun.shadow_blur <= 0.5)
@@ -681,13 +698,98 @@ func _render() -> void:
 	_ok("robo: botin 60 sin vigilancia, 24 con 5, minimo 10", RaidScript.payout(0) == 60 and RaidScript.payout(5) == 24 and RaidScript.payout(99) == 24)
 	_ok("robo: la parcela esta al alcance del borde de la finca", RaidScript.near(Vector3(Cfg.FIELD_SIZE * 0.5 + 2.0, 0, 0), m.raid.global_position))
 	_ok("robo: la parcela del vecino existe en la escena", m.raid != null and m.raid.is_inside_tree())
+	_ok("economia: un sector paga lo de diseño (180)",
+		absf(Cfg.CROPS_PER_SECTOR * Cfg.COIN_PER_CROP - Cfg.SECTOR_PAGO) < 5.0,
+		"%.0f" % (Cfg.CROPS_PER_SECTOR * Cfg.COIN_PER_CROP))
 	_ok("cifras compactas: 950 / 12.4K / 124K / 1.2M", Cfg.fmt_num(950) == "950" and Cfg.fmt_num(12400) == "12.4K" and Cfg.fmt_num(124000) == "124K" and Cfg.fmt_num(1200000) == "1.2M" and Cfg.fmt_num(10000) == "10K")
 
 
+## Coste real de un cuadro. Con --headless el render es de pega y no mide nada,
+## asi que esto solo vale lanzado con pantalla (xvfb). Mide el cuadro medio y
+## el peor de 120, que es donde se ven los tirones.
+func _rendimiento() -> void:
+	print("\n-- rendimiento")
+	var falso := str(DisplayServer.get_name()) == "headless"
+	m.player.position = Cfg.sector_center(0) + Vector3(0, 0, 6.0)
+	for i in 20:
+		await get_tree().process_frame
+	var peor := 0.0
+	var suma := 0.0
+	for i in 120:
+		var t0 := Time.get_ticks_usec()
+		await get_tree().process_frame
+		var ms := float(Time.get_ticks_usec() - t0) / 1000.0
+		suma += ms
+		peor = maxf(peor, ms)
+	var medio := suma / 120.0
+	_num("servidor de pantalla", DisplayServer.get_name())
+	_num("cuadro medio / peor", "%.2f ms / %.2f ms" % [medio, peor])
+	_num("fps de ese cuadro medio", "%.0f" % (1000.0 / maxf(medio, 0.01)))
+	_num("objetos en la escena", "%d" % Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	_num("dibujados del cuadro", "%d" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	_num("primitivas del cuadro", "%d" % Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	_num("memoria de video", "%.1f MB" % (Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0))
+	# El reparto: de donde salen los triangulos del cuadro. Lo que se mide es
+	# el coste estatico de cada grupo (malla x instancias visibles), que no
+	# depende de la tarjeta y por tanto si dice algo de un movil.
+	var reparto := {}
+	_pesar(m, reparto)
+	var orden := reparto.keys()
+	orden.sort_custom(func(a, b): return reparto[a] > reparto[b])
+	var total := 0
+	for k: String in orden:
+		total += int(reparto[k])
+	for i in mini(6, orden.size()):
+		var k: String = orden[i]
+		_num("   %s" % k, "%d triangulos" % int(reparto[k]))
+	_num("triangulos de la escena", "%d" % total)
+	var vivos: int = m.field.cull(m.player.position)
+	_ok("rendimiento: los sectores lejanos no se dibujan", vivos < Cfg.SECTORS and vivos >= 4,
+		"%d sectores de %d" % [vivos, Cfg.SECTORS])
+	await _frames(3)
+	# Cifras que NO dependen de la tarjeta: estas si valen para juzgar un movil.
+	# El tiempo por cuadro de aqui sale de llvmpipe (render por software) y no
+	# dice nada de un telefono; se deja como dato y no como comprobacion.
+	_ok("rendimiento: primitivas por cuadro por debajo de 2,5 M",
+		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) < 2500000.0,
+		"%.0f" % Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	_ok("rendimiento: menos de 700 dibujados por cuadro",
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) < 700.0,
+		"%.0f" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	if falso:
+		_num("aviso", "con --headless estas cifras no valen; repetir con xvfb")
+
+
+## Triangulos por grupo, subiendo cada malla al hijo directo de la raiz al que
+## pertenece: asi se ve de un vistazo quien se come el cuadro.
+func _pesar(n: Node, fuera: Dictionary, grupo := "") -> void:
+	var g := grupo
+	if g == "" and n != m:
+		g = n.name
+	if n is MultiMeshInstance3D:
+		var mm := (n as MultiMeshInstance3D).multimesh
+		if mm != null and mm.mesh != null:
+			var veces: int = mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+			fuera[g] = int(fuera.get(g, 0)) + _tris(mm.mesh) * veces
+	elif n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		fuera[g] = int(fuera.get(g, 0)) + _tris((n as MeshInstance3D).mesh)
+	for h in n.get_children():
+		_pesar(h, fuera, g)
+
+
+## Triangulos de cualquier malla. `surface_get_array_len` solo existe en
+## ArrayMesh: las primitivas de Godot (BoxMesh, SphereMesh...) petardeaban.
 func _tris(mesh: Mesh) -> int:
 	var n := 0
 	for s in mesh.get_surface_count():
-		n += mesh.surface_get_array_len(s) / 3
+		var a: Array = mesh.surface_get_arrays(s)
+		if a.is_empty():
+			continue
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if idx.size() > 0:
+			n += idx.size() / 3
+		else:
+			n += (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	return n
 
 
@@ -868,6 +970,35 @@ func _metas() -> void:
 
 
 ## Relieve y portillo del oeste.
+## Los bichos no tienen navegacion: rodean leyendo los colisionadores.
+func _estorbos() -> void:
+	const B := preload("res://src/Build.gd")
+	var e: Array = m._estorbos
+	_ok("estorbos: hay huellas de edificios", e.size() >= 8, "%d" % e.size())
+	var mundo := false
+	for r: Array in e:
+		if (r[0] as Rect2).get_area() > 20000.0:
+			mundo = true
+	_ok("estorbos: la losa del suelo no cuenta", not mundo)
+	# Un muro del granero: el paso que lo cruza se corta, el que va por fuera no.
+	var g := Cfg.GRANERO_POS
+	var pared := g + Vector3(4.5, 0, -6.0)
+	var dentro := B._dentro(pared, e, 0.0, 0.0)
+	_ok("estorbos: el muro del granero estorba", dentro)
+	var paso := B.paso_libre(pared + Vector3(-1.2, 0, 0), pared, e, 0.18)
+	_ok("estorbos: no se atraviesa una pared", not paso.is_equal_approx(pared))
+	var libre := g + Vector3(26.0, 0, 26.0)
+	_ok("estorbos: a campo abierto se pasa", B.paso_libre(libre, libre + Vector3(0.5, 0, 0), e, 0.18).is_equal_approx(libre + Vector3(0.5, 0, 0)))
+	# Volando por encima de la cumbre del granero si se pasa.
+	_ok("estorbos: por encima del tejado se vuela", not B._dentro(Vector3(pared.x, 40.0, pared.z), e, 0.0, 40.0))
+	var gal: Node = null
+	for h in m.get_children():
+		if h.get_script() != null and str(h.get_script().resource_path).ends_with("Gallina.gd"):
+			gal = h
+			break
+	_ok("estorbos: las gallinas los llevan puestos", gal != null and (gal.get("estorbos") as Array).size() == e.size())
+
+
 func _relieve() -> void:
 	const T := preload("res://src/Terreno.gd")
 	var half := Cfg.FIELD_SIZE * 0.5

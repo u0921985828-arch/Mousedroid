@@ -395,6 +395,21 @@ func _nuevas(c: Vector3) -> void:
 	await _vista(Vector3(-half - 60.0, 40.0, -60.0), Vector3(T.CERRO.x, 25.0, T.CERRO.y), "36-cerro-lejos")
 	await _vista(Vector3(-20, 1.7, 10), Vector3(-20, 0.4, -6), "35-surcos-verdes")
 	await _vista(Vector3(-half + 12.0, 2.0, 20.0), Vector3(-half - 160.0, 22.0, 40.0), "34-monte-desde-valla")
+	# Lo arreglado este turno: el triangulo de recogida ya no pinta por encima
+	# de la mano, y el filo del caballon con el sol de costado.
+	Settings.zona = 2
+	m.player.tool_level = 0
+	m.player.tool_view.set_level(0, false)
+	m.player.tool_view.set_tercera(false)
+	_aim(Cfg.sector_center(0) + Vector3(0, 0, 5.0), PI, -0.62)
+	_sim(0.9, true)
+	await _shot("54-cono-y-mano")
+	_aim(Cfg.sector_center(0) + Vector3(-7.0, 0, 3.0), PI * 0.5, -0.12)
+	_sim(0.3, false)
+	await _shot("55-caballon-sol-rasante")
+	Settings.zona = 1
+	# Gallinas pegadas al muro del granero: ya no lo atraviesan.
+	await _vista(Cfg.GRANERO_POS + Vector3(13.0, 2.0, 9.0), Cfg.GRANERO_POS + Vector3(5.0, 0.4, 4.0), "56-gallinas-muro")
 	await _vista(Vector3(0, 5, 70), Vector3(0, 30, -350), "40-montanas-norte")
 	await _vista(Vector3(-30, 5, 30), Vector3(-320, 28, 40), "41-montanas-oeste")
 	await _vista(Vector3(30, 5, 0), Vector3(340, 4, 190), "42-valle")
