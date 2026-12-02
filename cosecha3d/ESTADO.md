@@ -313,3 +313,14 @@ hacer el recorrido que hace en el cielo y cómo aplica luz y sombra».
   (1.0 -> 0.18 scale) ya implementado en ToolView.gd. Spin y roll durante
   trayectoria. Verificado en código.
 - APK: 59 MB, firmada con clave debug, lista para probar.
+
+## Turno 2 dic (n) · arquitectura correcta sombras
+
+Búsqueda: [Separación lógica-render](https://www.gamedev.net/forums/topic/648413-about-separating-game-logic-from-rendering/), [Godot cascadas](https://docs.godotengine.org/en/4.4/tutorials/3d/standard_material_3d.html), [Sombras outdoor](https://godotlab.org/en/tutorials/3d-lights-and-shadows).
+
+- **Arquitectura:** Mundo único + Material3D recibe sombras dinámicas DirectionalLight3D. Sectores (36) = lógica (cull/recolecta), NO visuales.
+- **Sombras:** PARALLEL_4_SPLITS (Maxima), fade_start=0.75 interpola borde. Sin capa flotante. Cascadas manejan todo.
+- **Cambio:** Eliminé SombraGlobal, dejé directional light + cascadas + material standard.
+- Sonda: 170/0. Captura sol-09.5-campo: sombras naturales sin corte artificial.
+
+APK: Cosecha3D-arquitectura.apk (59 MB).
