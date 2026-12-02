@@ -97,6 +97,11 @@ func _ready() -> void:
 	farm.paid.connect(func(c: int) -> void:
 		money += c
 		hud.update_money(money))
+	farm.rechazadas.connect(func(n: int) -> void:
+		if _mala_cd <= 0.0:
+			_mala_cd = 2.5
+			Sfx.mala()
+			hud.toast("La planta aparta %d %s malas" % [n, Cfg.plural()] if n > 1 else "La planta aparta una pieza mala", 1.6))
 	farm.changed.connect(_refresh_farm)
 
 	_build_cone()
@@ -157,12 +162,12 @@ func _ready() -> void:
 		var tgt := Seeds.fuse(i)
 		if tgt >= 0:
 			Sfx.seeds()
-			hud.toast("Fundido · 1 %s" % Seeds.VARIEDADES[tgt]["name"], 2.0)
+			hud.toast("Fundido · 1 %s" % Seeds.nombre(tgt), 2.0)
 			hud.update_seeds(Seeds.total(), Seeds.distintas(), Seeds.found))
 	Seeds.changed.connect(func() -> void: hud.update_seeds(Seeds.total(), Seeds.distintas(), Seeds.found))
 	Seeds.rare_drop.connect(func(i: int) -> void:
 		var v: Dictionary = Seeds.VARIEDADES[i]
-		hud.toast("Semilla %s · variedad %s" % [Seeds.RARITIES[v["rarity"]], v["name"]], 2.8))
+		hud.toast("Semilla %s · variedad %s" % [Seeds.RARITIES[v["rarity"]], Seeds.nombre(i)], 2.8))
 	ruleta = RuletaScript.new()
 	ruleta.name = "Ruleta"
 	hud.get_parent().add_child(ruleta)

@@ -371,23 +371,25 @@ func _nuevas(c: Vector3) -> void:
 		await _shot("55-cultivo-%s" % Cfg.CULTIVOS[i]["id"])
 	Settings.cultivo = 0
 	Settings.apply()
-	# Al volante: sube a la cosechadora y avanza por el campo.
-	m.farm.add_machine(2)
-	var mq: Node3D = m.farm.maquinas[2]
-	mq.position = c + Vector3(-9.0, 0, 6.0)
-	mq._yaw = -PI * 0.5
-	mq.rotation.y = mq._yaw
-	m.player.position = mq.position + Vector3(3.0, 0.05, 0)
-	m.player.menu_open = false
-	m._do_subir()
-	for k in 240:
-		mq.conducir(Vector2(0, 1))
-		mq.tick(1.0 / 60.0)
-	m.player.position = mq.asiento()
-	await _shot("52-conduciendo-1p")
-	Settings.tercera = true
-	m.player.set_tercera(true)
-	await _shot("53-conduciendo-3p")
-	m.player.menu_open = false
-	m._do_subir()
-	await _shot("54-bajado")
+	# Al volante en cada maquina con cabina: 1P y 3P.
+	for t in [1, 2, 3]:
+		m.farm.add_machine(t)
+		var mq: Node3D = m.farm.maquinas[m.farm.maquinas.size() - 1]
+		mq.position = c + Vector3(-9.0, 0, 6.0 + 9.0 * (t - 1))
+		mq._yaw = -PI * 0.5
+		mq.rotation.y = mq._yaw
+		m.player.position = mq.position + Vector3(4.0, 0.05, 0)
+		m.player.menu_open = false
+		m._do_subir()
+		for k in 120:
+			mq.conducir(Vector2(0, 1))
+			mq.tick(1.0 / 60.0)
+		m.player.position = mq.asiento()
+		Settings.tercera = false
+		m.player.set_tercera(false)
+		await _shot("52-t%d-cabina" % t)
+		Settings.tercera = true
+		m.player.set_tercera(true)
+		await _shot("53-t%d-tercera" % t)
+		m.player.menu_open = false
+		m._do_subir()

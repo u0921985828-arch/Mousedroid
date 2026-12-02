@@ -14,6 +14,7 @@ const MachineScript := preload("res://src/Machine.gd")
 
 signal delivered(n: int)          ## una maquina ha descargado n zanahorias
 signal paid(coins: int)           ## lo que han ganado las plantas de procesado
+signal rechazadas(n: int)         ## piezas que las plantas han apartado por malas
 signal changed()
 
 var field: Field
@@ -139,7 +140,11 @@ func _procesar(dt: float) -> void:
 		_acc[i] = a - int(a) if stock > 0 else 0.0
 		if n > 0:
 			stock -= n
-			_coins += n * float(p["extra"]) * Seeds.pay_mult()
+			# La planta aparta lo que se le habia escapado al recoger: la mitad de la tasa.
+			var malas := Cfg.tirar_malas(n, 0.5)
+			if malas > 0:
+				rechazadas.emit(malas)
+			_coins += (n - malas) * float(p["extra"]) * Seeds.pay_mult()
 		_lotes[i]["activa"] = n > 0 or (stock > 0 and a > 0.0)
 	if not alguna and stock > 0:
 		_granel += Cfg.GRANEL_RITMO * dt

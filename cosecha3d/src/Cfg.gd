@@ -72,8 +72,8 @@ static func prob_mala() -> float:
 
 ## De n piezas, cuantas salen malas. Binomial por tirada: n llega a unos
 ## cientos como mucho por entrega, asi que no hace falta aproximar.
-static func tirar_malas(n: int) -> int:
-	var p := prob_mala()
+static func tirar_malas(n: int, factor := 1.0) -> int:
+	var p := prob_mala() * factor
 	var k := 0
 	for i in n:
 		if randf() < p:

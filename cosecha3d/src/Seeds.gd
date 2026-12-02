@@ -33,6 +33,19 @@ const VARIEDADES := [
 	{ "name": "Cristal",      "rarity": 4, "prob": 0.3 },
 ]
 
+## Nombre de cada variedad segun el cultivo en juego (mismo orden que VARIEDADES).
+const NOMBRES := {
+	"zanahoria": ["Nantesa", "Chantenay", "Danvers", "Morada", "Blanca Lunar", "Arcoiris", "Dorada Real", "Cristal"],
+	"patata": ["Monalisa", "Kennebec", "Red Pontiac", "Vitelotte", "Rosa de Gorbea", "Violeta Andina", "Dorada Real", "Cristal"],
+	"tomate": ["Raf", "Pera", "Corazon de buey", "Kumato", "Cherry amarillo", "Cebra verde", "Dorado Real", "Cristal"],
+	"pepino": ["Marketmore", "Holandes", "Armenio", "Limon", "Blanco", "Mini Persa", "Dorado Real", "Cristal"],
+}
+
+func nombre(i: int) -> String:
+	var l: Array = NOMBRES.get(Cfg.cultivo()["id"], NOMBRES["zanahoria"])
+	return String(l[i])
+
+
 var found := PackedInt32Array()
 var _rng := RandomNumberGenerator.new()
 var _cum: Array[float] = []

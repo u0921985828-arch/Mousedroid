@@ -200,6 +200,7 @@ var _zona_btn: Button
 var _mus_btn: Button
 var _cul_btn: Button
 var _ic_cultivo: TextureRect
+var _seed_names: Array = []   ## etiquetas de variedad: cambian con el cultivo
 var _efe_btn: Button
 var _opt_btns := {}
 var _controls_help: VBoxContainer
@@ -1820,7 +1821,9 @@ func _build_seeds(col: VBoxContainer) -> void:
 		h.add_child(tile[0])
 		var dot: TextureRect = tile[2]
 		dot.set_meta("tile", tile[1])
-		h.add_child(_text_block(vr["name"], "%s · %s %%" % [Seeds.RARITIES[vr["rarity"]], _pct(vr["prob"])])[0])
+		var tbs := _text_block(Seeds.nombre(i), "%s · %s %%" % [Seeds.RARITIES[vr["rarity"]], _pct(vr["prob"])])
+		h.add_child(tbs[0])
+		_seed_names.append(tbs[1])
 		var cnt := _lbl("×0", 14, INK, "Bold")
 		cnt.custom_minimum_size = Vector2(40, 0)
 		cnt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -2027,6 +2030,8 @@ func _refresh_options() -> void:
 	if _sens_lbl: _sens_lbl.text = "%.1f" % Settings.sens
 	if _zona_btn: _zona_btn.text = ["Nunca", "Al recoger", "Siempre"][Settings.zona]
 	if _cul_btn: _cul_btn.text = String(Cfg.cultivo()["nombre"])
+	for k in _seed_names.size():
+		_seed_names[k].text = Seeds.nombre(k)
 	if _ic_cultivo: _ic_cultivo.texture = Icons.get_icon(String(Cfg.cultivo()["icono"]), 18, ORANGE)
 	if _mus_btn: _mus_btn.text = ["Silencio", "Baja", "Normal", "Alta"][Settings.musica]
 	if _efe_btn: _efe_btn.text = ["Silencio", "Bajos", "Normales", "Altos"][Settings.efectos]
