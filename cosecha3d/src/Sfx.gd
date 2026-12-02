@@ -20,6 +20,7 @@ var _click: AudioStreamWAV
 var _seeds_snd: AudioStreamWAV
 var _paso_hierba: AudioStreamWAV
 var _paso_grava: AudioStreamWAV
+var _paso_tierra: AudioStreamWAV
 var _salto: AudioStreamWAV
 var _mala: AudioStreamWAV
 
@@ -34,6 +35,7 @@ func _ready() -> void:
 	_seeds_snd = _make(0.420, _voice_seeds)
 	_paso_hierba = _make(0.110, _voice_paso_hierba)
 	_paso_grava = _make(0.090, _voice_paso_grava)
+	_paso_tierra = _make(0.130, _voice_paso_tierra)
 	_salto = _make(0.200, _voice_salto)
 	_mala = _make(0.240, _voice_mala)
 
@@ -148,6 +150,19 @@ func _voice_paso_grava(t: float, d: float) -> float:
 	return (_ruido(t, 2.0) * 0.55 + _ruido(t * 1.7, 3.0) * 0.25) * e
 
 
+## Paso sobre la tierra labrada del campo: mate y sin brillo. El pie se hunde
+## un poco en el surco, asi que no hay crujido agudo como en la grava ni roce
+## de hojas como en la hierba: solo un golpe sordo y grave con algo de arena.
+func _voice_paso_tierra(t: float, d: float) -> float:
+	var e := exp(-t / (d * 0.26))
+	# Cuerpo grave que cae: el terron cediendo bajo la bota.
+	var f := 78.0 * exp(-t * 5.0) + 42.0
+	var cuerpo := sin(TAU * f * t) * 0.52
+	# Arena suelta, corta y apagada: se va mucho antes que el cuerpo.
+	var arena := _ruido(t, 1.6) * 0.22 * exp(-t * 34.0)
+	return (cuerpo + arena) * e
+
+
 ## Pieza podrida: un chapoteo blando, tono que cae con ruido humedo.
 func _voice_mala(t: float, d: float) -> float:
 	var f := 210.0 * exp(-t * 7.0) + 55.0
@@ -214,10 +229,19 @@ func dump(n := 1) -> void:
 func seeds() -> void:
 	_shoot(_seeds_snd, 1.0, -5.0)
 
-## Paso: la grava del patio suena distinta de la hierba del campo.
-func paso(grava := false, corriendo := false) -> void:
+## Paso segun lo que se pisa. SUELO_HIERBA fuera, SUELO_TIERRA en el campo
+## labrado, SUELO_GRAVA en el patio: pisar el surco sonaba a hierba, que es
+## justo lo que no hay ahi.
+const SUELO_HIERBA := 0
+const SUELO_TIERRA := 1
+const SUELO_GRAVA := 2
+
+func paso(suelo := SUELO_HIERBA, corriendo := false) -> void:
 	var pitch := randf_range(0.88, 1.12) * (1.12 if corriendo else 1.0)
-	_shoot(_paso_grava if grava else _paso_hierba, pitch, -14.0 if not corriendo else -11.0)
+	var st: AudioStreamWAV = [_paso_hierba, _paso_tierra, _paso_grava][suelo]
+	# La tierra es mas sorda: pide algo mas de cuerpo para oirse igual de cerca.
+	var vol := (-14.0 if not corriendo else -11.0) + (1.5 if suelo == SUELO_TIERRA else 0.0)
+	_shoot(st, pitch, vol)
 
 
 func salto() -> void:

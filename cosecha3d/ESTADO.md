@@ -222,3 +222,62 @@ Estado de partida: cambios de transporte visible y báscula escritos (`Acarreo.g
   conocida). NO es la firma de release: desinstalar antes la versión anterior.
 - Pendiente: medir en móvil real; capturas tras el cambio de LOD; perfil de
   scripts por fotograma (`_process` de animales).
+
+## Turno 2 dic (k) · sombras, recorrido del sol y sonido del paso
+Petición: «corregir el rendimiento en todos los aspectos y la calidad de sombras,
+se ve cómo se cortan»; luego «crear todo el mundo sin sombra, poner el sol y
+hacer el recorrido que hace en el cielo y cómo aplica luz y sombra».
+
+### Hecho
+- **El botón de calidad ya no apaga el regulador.** `Quality.cycle()` ponía
+  `auto = false`, así que elegir Máxima a mano dejaba el juego clavado ahí
+  aunque fuera a 24 fps. Ahora el escalón elegido es un **techo** (`techo`) y el
+  regulador sigue bajando si no da. Era la causa del «24 fps · Máxima».
+- **El borde de la sombra se desvanece** (`directional_shadow_fade_start = 0.75`)
+  en vez de cortarse de golpe: eso es el corte que se veía en la captura.
+- **El alcance de la sombra no pasa del descarte.** Estaba en 100 m con el
+  descarte de geometría en 72: las cascadas repartían sus texeles sobre 28 m
+  donde no hay nada dibujado que proyecte. Ahora `minf(tabla, CULL[tier])`.
+- **El sol es un sistema, no un ángulo fijo** (`src/Sol.gd`). La hora manda
+  sobre: elevación (5° al alba y al ocaso, 62° al mediodía), acimut (de levante
+  a poniente), color de la luz (ámbar al ras, casi blanca arriba), energía,
+  opacidad de la sombra, los dos colores del cielo, el ambiente y la niebla.
+  El día va del alba (6 h) al ocaso (20 h) y vuelve a empezar: **no anochece**,
+  la finca se trabaja de día. `Cfg.MINUTOS_POR_DIA` = 24.
+- **`Clima` ya no cachea la base de la luz.** Cacheaba energía y color al
+  arrancar y los reescribía cada fotograma: con el sol en movimiento los dos se
+  pisaban y ganaba el último. Ahora `Sol` le pasa la base con `fijar_base()` y
+  el clima es el **único** que escribe esas cuatro.
+- **`Cfg.ROW_NAMES`/`COL_NAMES` tenían 6 entradas con `GRID = 9`.** Fallo real:
+  `sector_name` se salía de rango en cualquier sector de la fila 7 en adelante
+  («Out of bounds get index '6'» en la traza). Ampliadas a nueve.
+- **Pisar el campo sonaba a hierba.** `Sfx.paso` solo distinguía patio (grava) y
+  todo lo demás (hierba). Añadida una tercera voz de **tierra** (cuerpo grave que
+  cae más arena corta y apagada) y `Cfg.suelo_en()` decide por posición.
+- Capturas: modo `SHOTS_SOL=1` dibuja el mundo sin sombra y luego el recorrido
+  entero del sol desde tres vistas.
+
+### Medido (xvfb/llvmpipe — NO son cifras de móvil)
+- Sin sombras 45 fps; con sombras 8–13. La sombra es el grueso del coste.
+- A lo largo del día: 23 fps al alba, 8–10 con el sol alto. Cuanto más alto el
+  sol, más caro: las cascadas abarcan más superficie.
+
+### Camino cerrado
+- **Sombra del campo como capa única con un shader** (máscara horneada de las
+  plantas proyectada sobre un plano, multiplicada sobre el suelo). Dejaba el
+  campo entero negro. Retirado; el intento queda en el scratchpad de la sesión,
+  no en el repo. Si se retoma: medir la máscara antes de pintarla.
+- **El sesgo de sombra no era el problema.** Se barrieron `shadow_normal_bias`
+  (0 / 0,3 / 1 / 2,2) y `shadow_bias` (0,03 / 0,08 / 0,15 / 0,25) a dos
+  elevaciones. A resolución completa las variantes salen casi idénticas: lo que
+  en las miniaturas parecían sombras desplazadas es el color oscuro del propio
+  surco. No se tocan los dos valores.
+
+### Pendiente
+- Medir en móvil real: el «24 fps · Máxima» hay que volver a verlo tras el
+  arreglo del regulador.
+- Sonido y animación de la recogida: el `pop` es sintético y el vuelo de la
+  zanahoria dura 0,42 s en arco cuadrático. Sin revisar a fondo.
+- No hay un solo fichero de audio en el proyecto: todo se sintetiza en `Sfx.gd`.
+  Para sonido real hacen falta samples.
+- Firma de release: `cosecha.keystore` sigue sin contraseña conocida.

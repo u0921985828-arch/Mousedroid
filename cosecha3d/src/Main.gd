@@ -17,6 +17,7 @@ var player: Player
 var deposit: Deposit
 var farm: Node3D
 const Terreno := preload("res://src/Terreno.gd")
+const SolScript := preload("res://src/Sol.gd")
 const ClimaScript := preload("res://src/Clima.gd")
 const FarmScript := preload("res://src/Farm.gd")
 ## Altura del triangulo de recogida sobre el suelo: justo encima del caballon.
@@ -30,6 +31,10 @@ var _cull_t := 0.0
 var hud: Hud
 var sun: DirectionalLight3D
 var env: Environment
+var cielo_mat: ProceduralSkyMaterial   ## el cielo, que cambia con la hora
+var hora := Cfg.HORA_INICIO            ## hora del dia: manda sobre luz, cielo y sombra
+var hora_corre := true                 ## la sonda y las capturas la congelan
+var _hora_puesta := -1.0               ## ultima hora ya volcada sobre la luz
 var cone_mi: MeshInstance3D
 var puff: CPUParticles3D
 var coins: CPUParticles3D
@@ -279,6 +284,7 @@ func _build_environment() -> void:
 	mat.sun_curve = 0.06
 	mat.energy_multiplier = 1.0
 	sky.sky_material = mat
+	cielo_mat = mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	# Mitad cielo, mitad luz neutra: la sombra sale fria pero no azul pitufo.
@@ -314,9 +320,8 @@ func _build_environment() -> void:
 	add_child(we)
 
 	sun = DirectionalLight3D.new()
-	sun.rotation = Cfg.sun_rotation()
-	sun.light_energy = 1.1
-	sun.light_color = Color(1.0, 0.96, 0.89)
+	# Rotacion, color, energia y opacidad de sombra las pone SolScript.aplicar()
+	# a partir de la hora. Aqui queda solo lo que no depende de ella.
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 70.0
 	sun.directional_shadow_blend_splits = true
@@ -326,9 +331,9 @@ func _build_environment() -> void:
 	# a lo largo del surco. El sesgo normal aparta el muestreo de la superficie.
 	sun.shadow_normal_bias = 2.2
 	sun.light_specular = 0.8
-	# La sombra deja pasar algo de luz: los valles del surco no se van a negro.
-	sun.shadow_opacity = 0.82
 	add_child(sun)
+	# Primera vuelta: deja luz, cielo y ambiente en la hora de inicio.
+	SolScript.aplicar(hora, sun, env, cielo_mat)
 
 
 func _build_ground() -> void:
@@ -1517,8 +1522,28 @@ func _pick_current_sector() -> void:
 		hud.update_sector("Campo completo", Cfg.CROPS_PER_SECTOR, Cfg.CROPS_PER_SECTOR)
 
 
+## El sol avanza por el cielo. Se vuelca solo cuando la hora ha corrido lo
+## bastante como para que se note: aplicar() toca cuatro colores y la rotacion
+## de la luz, y hacerlo por fotograma es trabajo tirado -- a 24 min de dia, un
+## centesimo de hora son 0,6 s de reloj.
+const PASO_HORA := 0.01
+
+func _mover_sol(dt: float) -> void:
+	if not hora_corre:
+		return
+	var largo := (SolScript.HORA_OCASO - SolScript.HORA_ALBA) / (Cfg.MINUTOS_POR_DIA * 60.0)
+	hora += dt * largo
+	if hora >= SolScript.HORA_OCASO:
+		# No anochece: la finca se trabaja de dia y el dia vuelve a empezar.
+		hora = SolScript.HORA_ALBA
+	if absf(hora - _hora_puesta) >= PASO_HORA:
+		_hora_puesta = hora
+		SolScript.aplicar(hora, sun, env, cielo_mat, clima)
+
+
 func _process(dt: float) -> void:
 	played += dt
+	_mover_sol(dt)
 	_pop_cd = maxf(_pop_cd - dt, 0.0)
 	_mala_cd = maxf(_mala_cd - dt, 0.0)
 

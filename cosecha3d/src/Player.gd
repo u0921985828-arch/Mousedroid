@@ -282,7 +282,7 @@ func _move(dt: float) -> void:
 		var largo := 2.3 if (running or Input.is_action_pressed("correr")) else 1.8
 		if _zancada >= largo:
 			_zancada = 0.0
-			Sfx.paso(Cfg.in_yard(position), largo > 2.0)
+			Sfx.paso(Cfg.suelo_en(position), largo > 2.0)
 	else:
 		_zancada = 0.0
 

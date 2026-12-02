@@ -1,4 +1,5 @@
 extends Node
+const SolScript := preload("res://src/Sol.gd")
 ## Constantes y tablas del juego. Autoload.
 ##
 ## La tabla de herramientas es la misma que la version HTML v29: el coste, la
@@ -10,10 +11,15 @@ const GRID := 9                       ## sectores por lado -> 81 sectores
 const SECTORS := GRID * GRID
 ## Posicion del sol: unica fuente. Luz, sombras y el disco del cielo salen de aqui,
 ## asi que cada sombra cae en la direccion opuesta al sol.
-const SUN_PITCH := -31.0               ## grados: altura del sol (negativo = mirando abajo)
-const SUN_YAW := -38.0                 ## grados: acimut del sol alrededor de la finca
+## El angulo del sol ya no es una constante: sale de la hora, en src/Sol.gd.
+## Esta es la hora con la que empieza la partida -- media mañana, con el sol
+## bastante alto pero aun con sombra que se lea en el surco.
+const HORA_INICIO := 9.5
+## Minutos reales que dura el recorrido entero del sol, del alba al ocaso.
+const MINUTOS_POR_DIA := 24.0
+
 static func sun_rotation() -> Vector3:
-	return Vector3(deg_to_rad(SUN_PITCH), deg_to_rad(SUN_YAW), 0.0)
+	return SolScript.rotacion(HORA_INICIO)
 
 const SECTOR_SIZE := 20.0             ## metros de lado de un sector
 ## Distancia a la que se dejan de dibujar las zanahorias de un sector. A 162
@@ -182,9 +188,22 @@ const PARCELAS := [
 static func in_yard(p: Vector3) -> bool:
 	return p.x >= YARD_X0 and p.x <= YARD_X1 and p.z <= -(FIELD_SIZE * 0.5 + 3.0) and p.z >= YARD_Z1
 
+## Que se esta pisando, para el sonido del paso: 0 hierba, 1 tierra labrada,
+## 2 grava del patio. Los numeros son los de Sfx.SUELO_*.
+static func suelo_en(p: Vector3) -> int:
+	if in_yard(p):
+		return 2
+	var half := FIELD_SIZE * 0.5
+	if absf(p.x) <= half and absf(p.z) <= half:
+		return 1
+	return 0
+
+
 # --- Nombres de sector ------------------------------------------------------
-const ROW_NAMES := ["Norte", "Alto", "Medio", "Bajo", "Sur", "Linde"]
-const COL_NAMES := ["A", "B", "C", "D", "E", "F"]
+## Una entrada por fila y por columna de GRID (9): con seis se salia de rango
+## en cuanto el campo paso de 6 a 9 sectores por lado.
+const ROW_NAMES := ["Norte", "Alto", "Medio", "Bajo", "Centro", "Vega", "Sur", "Linde", "Raya"]
+const COL_NAMES := ["A", "B", "C", "D", "E", "F", "G", "H", "I"]
 
 
 func sector_name(s: int) -> String:

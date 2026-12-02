@@ -1,4 +1,5 @@
 extends Node
+const SolScript := preload("res://src/Sol.gd")
 const RaidScript := preload("res://src/Raid.gd")
 ## Comprobacion automatica. Se arranca con --probe.
 ##
@@ -13,6 +14,8 @@ var checks := 0
 
 func run(main: Node3D) -> void:
 	m = main
+	# Hora congelada: el rendimiento se mide siempre con la misma luz.
+	m.hora_corre = false
 	Cfg.sin_malas = true
 	_go()
 
@@ -695,7 +698,43 @@ func _render() -> void:
 	_ok("acabado limpio: sin sombreado en escalones", Assets.ground_mat.diffuse_mode != BaseMaterial3D.DIFFUSE_TOON and Assets.metal_mat.diffuse_mode != BaseMaterial3D.DIFFUSE_TOON)
 	_ok("acabado limpio: sin contorno de tinta", Assets.metal_mat.next_pass == null and Assets.plastic_mat.next_pass == null)
 	_ok("sombras nitidas del sol", m.sun.shadow_blur <= 0.5)
-	_ok("el sol sale de Cfg (una sola fuente)", m.sun.rotation.is_equal_approx(Cfg.sun_rotation()))
+	# La sombra no se dibuja mas lejos de donde se descarta la geometria.
+	_ok("sombra: el alcance no pasa del descarte",
+		m.sun.directional_shadow_max_distance <= Quality.cull_dist() + 0.01,
+		"%.0f m de sombra, %.0f m de descarte" % [m.sun.directional_shadow_max_distance, Quality.cull_dist()])
+	# El corte duro del borde se interpola en el ultimo tramo.
+	_ok("sombra: el borde se desvanece, no se corta", m.sun.directional_shadow_fade_start < 1.0)
+	# El sol ya no es un angulo fijo: la hora manda. Lo que se comprueba es que
+	# el recorrido sea coherente, no que coincida con una constante.
+	_ok("el sol sale de la hora (una sola fuente)",
+		m.sun.rotation.is_equal_approx(SolScript.rotacion(m.hora)))
+	_ok("recorrido del sol: rasante al alba y al ocaso, alto al mediodia",
+		SolScript.elevacion(SolScript.HORA_ALBA) <= SolScript.ELEV_MIN + 0.01
+		and SolScript.elevacion(SolScript.HORA_OCASO) <= SolScript.ELEV_MIN + 0.01
+		and SolScript.elevacion(SolScript.HORA_MEDIA) >= SolScript.ELEV_MAX - 0.01,
+		"%.0f / %.0f / %.0f grados" % [SolScript.elevacion(SolScript.HORA_ALBA),
+			SolScript.elevacion(SolScript.HORA_MEDIA), SolScript.elevacion(SolScript.HORA_OCASO)])
+	_ok("el sol cruza de levante a poniente",
+		SolScript.azimut(SolScript.HORA_ALBA) < SolScript.azimut(SolScript.HORA_OCASO))
+	# Al ras la luz es ambar y floja; arriba, casi blanca y plena.
+	_ok("la luz se encalma y se entibia con el sol bajo",
+		SolScript.energia(SolScript.HORA_ALBA) < SolScript.energia(SolScript.HORA_MEDIA)
+		and SolScript.color_luz(SolScript.HORA_ALBA).b < SolScript.color_luz(SolScript.HORA_MEDIA).b)
+
+	# El campo paso de 6 a 9 sectores por lado y los nombres se quedaron en seis:
+	# cualquier sector de la fila 7 en adelante salia de rango.
+	var nombres_ok := true
+	for s in Cfg.SECTORS:
+		if Cfg.sector_name(s) == "":
+			nombres_ok = false
+	_ok("todos los sectores tienen nombre (GRID=%d)" % Cfg.GRID,
+		nombres_ok and Cfg.ROW_NAMES.size() >= Cfg.GRID and Cfg.COL_NAMES.size() >= Cfg.GRID,
+		"%d filas, %d columnas" % [Cfg.ROW_NAMES.size(), Cfg.COL_NAMES.size()])
+	# Pisar el surco sonaba a hierba: el campo labrado es tierra, no pradera.
+	_ok("paso: el campo suena a tierra, el patio a grava, fuera a hierba",
+		Cfg.suelo_en(Vector3.ZERO) == Sfx.SUELO_TIERRA
+		and Cfg.suelo_en(Vector3(0, 0, Cfg.YARD_Z1 + 2.0)) == Sfx.SUELO_GRAVA
+		and Cfg.suelo_en(Vector3(Cfg.FIELD_SIZE, 0, 0)) == Sfx.SUELO_HIERBA)
 	_ok("robo: botin 60 sin vigilancia, 24 con 5, minimo 10", RaidScript.payout(0) == 60 and RaidScript.payout(5) == 24 and RaidScript.payout(99) == 24)
 	_ok("robo: la parcela esta al alcance del borde de la finca", RaidScript.near(Vector3(Cfg.FIELD_SIZE * 0.5 + 2.0, 0, 0), m.raid.global_position))
 	_ok("robo: la parcela del vecino existe en la escena", m.raid != null and m.raid.is_inside_tree())

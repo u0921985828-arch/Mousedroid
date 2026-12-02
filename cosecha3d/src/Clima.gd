@@ -17,14 +17,25 @@ var _confeti: GPUParticles3D
 var _moscas: GPUParticles3D
 
 
+## La luz de cielo raso para esta hora, sobre la que el evento pinta lo suyo.
+## El clima es el unico que escribe estas cuatro: con dos manos escribiendolas
+## ganaba la ultima y la otra parpadeaba.
+func fijar_base(energia: float, color: Color, ambiente: float, niebla: Color) -> void:
+	_base_sol = energia
+	_base_sol_col = color
+	_base_amb = ambiente
+	_base_niebla = niebla
+
+
 func iniciar(jugador: Node3D, sol: DirectionalLight3D, entorno: Environment) -> void:
 	_jugador = jugador
 	_sol = sol
 	_env = entorno
-	_base_sol = sol.light_energy
-	_base_sol_col = sol.light_color
-	_base_amb = entorno.ambient_light_energy
-	_base_niebla = entorno.fog_light_color
+	# La base la refresca Sol en cada vuelta con fijar_base(): cachearla aqui
+	# dejaba el clima escribiendo la luz de la hora de arranque encima del sol en
+	# movimiento, que es borrarle el recorrido.
+	fijar_base(sol.light_energy, sol.light_color,
+		entorno.ambient_light_energy, entorno.fog_light_color)
 	_lluvia = _crear_lluvia()
 	_confeti = _crear_confeti()
 	_moscas = _crear_moscas()

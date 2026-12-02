@@ -120,7 +120,10 @@ func apply() -> void:
 		RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][tier])
 	if _sun:
 		_sun.shadow_enabled = tier >= 2
-		_sun.directional_shadow_max_distance = [0.0, 0.0, 40.0, 70.0, 100.0][tier]
+		# El alcance de la sombra nunca pasa del descarte: mas alla no hay geometria
+		# dibujada que la proyecte, y estirar las cascadas hasta ahi solo reparte los
+		# mismos texeles sobre mas metros. Estaba en 100 con el descarte en 72.
+		_sun.directional_shadow_max_distance = minf([0.0, 0.0, 40.0, 70.0, 100.0][tier], CULL[tier])
 		# Interpolacion: la sombra se desvanece en el ultimo 25 % del alcance en vez de cortarse de golpe.
 		_sun.directional_shadow_fade_start = 0.75
 		_sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_ORTHOGONAL,

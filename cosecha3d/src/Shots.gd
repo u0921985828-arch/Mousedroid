@@ -1,4 +1,5 @@
 extends Node
+const SolScript := preload("res://src/Sol.gd")
 ## Capturas. Se arranca con --shots.
 ##
 ## El equivalente de tools/render en el otro proyecto de la casa: el
@@ -52,10 +53,25 @@ func _go() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir_out))
 	print("\n================ COSECHA 3D · capturas ================")
 	# Las capturas juzgan el aspecto, no el rendimiento: calidad fija arriba.
+	# La hora congelada: si el sol se mueve, dos capturas del mismo sitio salen
+	# con luz distinta y no se pueden comparar.
+	m.hora_corre = false
 	Quality.auto = false
 	Quality.set_tier(4)
 	var s: int = m.current_sector
 	var c := Cfg.sector_center(s)
+	if OS.has_environment("SHOTS_BIAS"):
+		await _bias(c)
+		m.get_tree().quit()
+		return
+	if OS.has_environment("SHOTS_SESGO"):
+		await _sesgo(c)
+		m.get_tree().quit()
+		return
+	if OS.has_environment("SHOTS_SOL"):
+		await _sol(c)
+		m.get_tree().quit()
+		return
 	if OS.has_environment("SHOTS_NUEVO"):
 		await _nuevas(c)
 		m.get_tree().quit()
@@ -509,3 +525,67 @@ func _nuevas(c: Vector3) -> void:
 		await _shot("53-t%d-tercera" % t)
 		m.player.menu_open = false
 		m._do_subir()
+
+
+## Recorrido del sol: el mundo primero sin sombra (solo luz), y luego el sol
+## subiendo y bajando de 6 a 20 h con sombras de verdad, desde tres vistas.
+func _sol(c: Vector3) -> void:
+	var sun: DirectionalLight3D = m.sun
+	var vistas := {
+		"campo": [c + Vector3(0, 9.0, 16.0), PI, -0.45],
+		"suelo": [c + Vector3(0, 1.7, -9.0), 0.0, -0.10],
+		"granja": [Vector3(0, 26.0, 54.0), 0.0, -0.50],
+	}
+	sun.shadow_enabled = false
+	for v in vistas:
+		_aim(vistas[v][0], vistas[v][1], vistas[v][2])
+		await _shot("sol-00-sin-sombra-%s" % v, 4)
+	sun.shadow_enabled = true
+	var horas: PackedFloat32Array = [6.5, 9.5, 13.0, 16.5, 19.5]
+	for h: float in horas:
+		SolScript.aplicar(h, sun, m.env, m.cielo_mat, m.clima)
+		for v in vistas:
+			_aim(vistas[v][0], vistas[v][1], vistas[v][2])
+			await _shot("sol-%04.1f-%s" % [h, v], 4)
+		print("  [sol] %.1f h · elevacion %.1f · azimut %.1f"
+			% [h, SolScript.elevacion(h), SolScript.azimut(h)])
+
+
+## A/B del sesgo de sombra. Las bandas oscuras del surco apenas cambiaban entre
+## el sol a 6 grados y a 68, que es lo que no hace una sombra proyectada de
+## verdad: esto aisla que las produce.
+func _sesgo(c: Vector3) -> void:
+	var sun: DirectionalLight3D = m.sun
+	var pos := c + Vector3(0, 3.0, 11.0)
+	var sesgos: PackedFloat32Array = [0.0, 0.3, 1.0, 2.2]
+	var elevaciones: PackedFloat32Array = [8.0, 68.0]
+	for el: float in elevaciones:
+		sun.rotation = Vector3(deg_to_rad(-el), deg_to_rad(-38.0), 0.0)
+		sun.shadow_enabled = false
+		_aim(pos, PI, -0.22)
+		await _shot("sesgo-el%02d-sin-sombra" % int(el), 4)
+		sun.shadow_enabled = true
+		for nb: float in sesgos:
+			sun.shadow_normal_bias = nb
+			_aim(pos, PI, -0.22)
+			await _shot("sesgo-el%02d-nb%03d" % [int(el), int(nb * 100.0)], 4)
+		print("  [sesgo] elevacion %.0f listo" % el)
+	sun.shadow_normal_bias = 2.2
+
+
+## Con normal_bias a 0 las sombras son correctas pero el caballon se dentea con
+## el sol alto; con 2.2 no hay dentado pero tampoco sombras. La palanca buena es
+## shadow_bias: esto busca el valor que quita el dentado sin borrar la sombra.
+func _bias(c: Vector3) -> void:
+	var sun: DirectionalLight3D = m.sun
+	var pos := c + Vector3(0, 3.0, 11.0)
+	var biases: PackedFloat32Array = [0.03, 0.08, 0.15, 0.25]
+	var elevaciones: PackedFloat32Array = [8.0, 68.0]
+	sun.shadow_normal_bias = 0.05
+	for el: float in elevaciones:
+		sun.rotation = Vector3(deg_to_rad(-el), deg_to_rad(-38.0), 0.0)
+		for sb: float in biases:
+			sun.shadow_bias = sb
+			_aim(pos, PI, -0.22)
+			await _shot("bias-el%02d-sb%03d" % [int(el), int(sb * 100.0)], 4)
+		print("  [bias] elevacion %.0f listo" % el)
