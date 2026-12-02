@@ -299,6 +299,8 @@ func _build_cochera() -> void:
 		var x := lerpf(x0, x1, float(k) / (n - 1))
 		add_child(Build.mi(Build.caja(Vector3(0.24, hf, 0.24)), Assets.steel_dark_mat, Vector3(x, hf * 0.5, zf)))
 		add_child(Build.mi(Build.caja(Vector3(0.24, hb, 0.24)), Assets.steel_dark_mat, Vector3(x, hb * 0.5, zb)))
+		Build.solido(self, Vector3(0.4, hf, 0.4), Vector3(x, hf * 0.5, zf))
+		Build.solido(self, Vector3(0.4, hb, 0.4), Vector3(x, hb * 0.5, zb))
 		var viga := Build.mi(Build.caja(Vector3(0.18, 0.32, zf - zb + 0.6)), Assets.plastic_light_mat, Vector3(x, (hf + hb) * 0.5 + 0.1, (zf + zb) * 0.5))
 		viga.rotation.x = atan2(hf - hb, zf - zb)
 		add_child(viga)
@@ -307,6 +309,7 @@ func _build_cochera() -> void:
 	piv.rotation.x = atan2(hf - hb, zf - zb)
 	add_child(piv)
 	piv.add_child(Build.mi(Build.chapa(zf - zb + 1.4, x1 - x0 + 1.0, 0.26, 0.035), Assets.galv_mat, Vector3.ZERO, Vector3(0, PI * 0.5, 0)))
+	Build.solido(self, Vector3(x1 - x0, 2.2, 0.3), Vector3((x0 + x1) * 0.5, 1.1, zb - 0.1))
 	# Cerramiento trasero de tablas a media altura.
 	add_child(Build.mi(Build.panel_tablas(x1 - x0, 2.2, 0.12, 40, 31), Assets.wood_mat, Vector3((x0 + x1) * 0.5, 1.1, zb - 0.1)))
 	# Plazas pintadas y su numero.
@@ -388,6 +391,8 @@ func _build_lote(i: int) -> void:
 		Build.encajar(l, 3.2, 1.05)
 		cartel.add_child(l)
 		Build.fusionar(obra)
+		for sx in [-1.0, 1.0]:
+			Build.solido(obra, Vector3(0.3, 2.2, 0.3), Vector3(sx * 1.35, 1.1, 4.5))
 		return
 	match i:
 		0: _planta_lavadero(obra, lote)
@@ -401,6 +406,8 @@ func _build_lote(i: int) -> void:
 	for sx in [-1.0, 1.0]:
 		obra.add_child(Build.mi(Build.caja(Vector3(0.08, 1.1, 0.08)), Assets.steel_dark_mat, Vector3(sx * 1.4, 0.55, 4.55 - 0.09)))
 	_fundir_obra(obra, lote)
+	# La nave de la planta no se atraviesa; el cartel de delante queda libre.
+	Build.solido(obra, Vector3(9.4, 3.6, 6.6), Vector3(0, 1.8, -0.6))
 
 
 ## Funde la obra de una planta salvo lo que se mueve (rotores, vapor).

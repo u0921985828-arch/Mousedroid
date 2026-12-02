@@ -908,6 +908,7 @@ func _build_portera(half: float) -> void:
 	for sx in [-1.0, 1.0]:
 		add_child(Build.mi(Build.caja(Vector3(0.32, 3.4, 0.32)), Assets.wood_warm_mat, Vector3(gx + sx * (gh + 0.2), 1.7, z)))
 		add_child(Build.mi(Build.caja(Vector3(0.4, 0.12, 0.4)), Assets.plastic_light_mat, Vector3(gx + sx * (gh + 0.2), 3.44, z)))
+		Build.solido(self, Vector3(0.5, 3.4, 0.5), Vector3(gx + sx * (gh + 0.2), 1.7, z))
 		# Hoja abierta: bastidor de tubo con su diagonal, girada hacia el campo.
 		var hoja := Node3D.new()
 		hoja.position = Vector3(gx + sx * gh, 0, z)

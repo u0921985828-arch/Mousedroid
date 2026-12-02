@@ -27,6 +27,20 @@ static var _cache := {}
 ## se recorren los MeshInstance3D de debajo, se agrupan por material y se
 ## vuelcan ya transformados en una sola superficie por grupo. Lo que se mueve
 ## (ruedas, puertas, tambores) se pasa en `fuera` y se queda como estaba.
+## Caja solida e invisible: lo que el jugador no puede atravesar. Cuelga de
+## `padre`, asi que se mueve con el (puertas) y se fusiona sin tocar.
+static func solido(padre: Node3D, tam: Vector3, centro: Vector3) -> StaticBody3D:
+	var sb := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = tam
+	cs.shape = bs
+	cs.position = centro
+	sb.add_child(cs)
+	padre.add_child(sb)
+	return sb
+
+
 static func fusionar(raiz: Node3D, fuera: Array = []) -> void:
 	var grupos := {}          # material -> [trozos de vertices, normales, colores]
 	var quitar: Array[Node] = []

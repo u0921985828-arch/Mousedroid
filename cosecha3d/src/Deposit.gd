@@ -180,6 +180,8 @@ func _build_doors() -> void:
 		# Rodaduras sobre el carril.
 		for xx in [-w * 0.32, w * 0.32]:
 			hoja.add_child(Build.mi(Build.caja(Vector3(0.14, 0.22, 0.1)), A.steel_dark_mat, Vector3(xx, PUERTA_H + 0.08, -0.02)))
+		# Las hojas cierran el hueco: con el porton cerrado no se pasa.
+		Build.solido(hoja, Vector3(w, PUERTA_H, 0.2), Vector3(0, PUERTA_H * 0.5, 0))
 		if side < 0.0:
 			door_l = hoja
 		else:
