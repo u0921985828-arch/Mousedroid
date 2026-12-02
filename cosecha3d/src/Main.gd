@@ -101,10 +101,6 @@ func _ready() -> void:
 	field.sector_completed.connect(_on_sector_completed)
 	field.dorada_cogida.connect(_on_dorada)
 
-	var sombra_global = (preload("res://src/SombraGlobal.gd") as GDScript).new()
-	sombra_global.name = "SombraGlobal"
-	add_child(sombra_global)
-
 	_fase("campo")
 
 	player = Player.new()
