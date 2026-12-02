@@ -11,6 +11,10 @@ const Build := preload("res://src/Build.gd")
 
 signal delivered(n: int)
 
+## Pies del conductor en el marco de la maquina: sobre el suelo de su cabina.
+## 1 arrancadora (detras del manillar), 2 y 3 en cabina, 4 sobre el lomo.
+const ASIENTOS := [Vector3(0.0, 0.0, 2.55), Vector3(0.0, 1.46, -0.75), Vector3(0.0, 2.12, -1.6), Vector3(0.0, 2.45, 0.6)]
+const CAMARAS := [Vector3(0.7, 0.5, 3.6), Vector3(1.0, 1.5, 5.8), Vector3(1.2, 1.9, 7.4), Vector3(1.2, 2.0, 8.0)]
 var tier := 0
 var field: Field
 var deposit: Deposit
@@ -243,7 +247,18 @@ func _arrancar() -> void:
 
 ## Donde se sienta quien conduce, en el mundo.
 func asiento() -> Vector3:
-	return global_transform * Vector3(0.0, 0.9 + 0.2 * tier, 0.1)
+	return global_transform * ASIENTOS[clampi(tier, 1, 4) - 1]
+
+
+## Altura de los ojos sobre el suelo del asiento: sentado en la cabina (de pie
+## en la arrancadora y en el techo de la autonoma).
+func ojo() -> float:
+	return [1.62, 1.0, 1.0, 1.62][clampi(tier, 1, 4) - 1]
+
+
+## Camara exterior (derecha, arriba, atras) segun lo grande que es la maquina.
+func camara_exterior() -> Vector3:
+	return CAMARAS[clampi(tier, 1, 4) - 1]
 
 
 func subir(p: Node3D) -> void:

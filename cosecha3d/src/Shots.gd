@@ -372,10 +372,10 @@ func _nuevas(c: Vector3) -> void:
 	Settings.cultivo = 0
 	Settings.apply()
 	# Al volante en cada maquina con cabina: 1P y 3P.
-	for t in [1, 2, 3]:
+	for t in [1, 2, 3, 4]:
 		m.farm.add_machine(t)
 		var mq: Node3D = m.farm.maquinas[t]
-		mq.position = c + Vector3(-9.0, 0, 6.0 + 9.0 * (t - 1))
+		mq.position = c + Vector3(-9.0, 0, 6.0 + 11.0 * (t - 1))
 		mq._yaw = -PI * 0.5
 		mq.rotation.y = mq._yaw
 		m.player.position = mq.position + Vector3(4.0, 0.05, 0)

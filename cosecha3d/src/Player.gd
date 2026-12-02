@@ -34,6 +34,7 @@ var _ray: PhysicsRayQueryParameters3D
 
 ## Camara de tercera: por encima del hombro derecho, detras y algo alta.
 const TERCERA_OFF := Vector3(0.62, 0.42, 3.1)
+var _off3 := TERCERA_OFF                 ## la de la maquina al volante, si la hay
 
 var _yaw := 0.0
 var _pitch := -0.12
@@ -214,12 +215,18 @@ func _move(dt: float) -> void:
 
 	if conduce != null:
 		if is_instance_valid(conduce):
+			_cam_base.y = conduce.ojo()
+			_off3 = conduce.camara_exterior()
+			tool_view.visible = false
 			conduce.conducir(wish)
 			velocity = Vector3.ZERO
 			position = conduce.asiento()
 			position.y = maxf(position.y, 0.0)
 			return
 		conduce = null
+	_cam_base.y = Cfg.EYE_HEIGHT
+	_off3 = TERCERA_OFF
+	tool_view.visible = true
 	var speed: float = Cfg.RUN_SPEED if (running or Input.is_action_pressed("correr")) else Cfg.WALK_SPEED
 	# Aspirando se anda mas despacio: si no, el jugador corre por encima del
 	# cultivo sin que la herramienta llegue a cogerlo y parece que falla.
@@ -287,7 +294,7 @@ static func confine(p: Vector3) -> Vector3:
 ## Desplazamiento de la camara de tercera, en el marco del jugador: orbita
 ## con la mirada vertical y se acerca si una pared se mete por medio.
 func _tercera_off() -> Vector3:
-	var off := Basis(Vector3.RIGHT, _pitch) * TERCERA_OFF
+	var off := Basis(Vector3.RIGHT, _pitch) * _off3
 	var cabeza := global_transform * _cam_base
 	var quiere := global_transform * (_cam_base + off)
 	quiere.y = maxf(quiere.y, 0.35)

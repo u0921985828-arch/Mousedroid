@@ -1613,7 +1613,9 @@ func _on_premio(i: int) -> void:
 ## Primera o tercera persona. Se guarda en Ajustes, no en la partida.
 func _toggle_vista() -> void:
 	if player.conduce != null:
-		hud.toast("Al volante solo hay vista en tercera persona", 1.6)
+		# Al volante: cabina o exterior, sin tocar lo que el jugador tiene a pie.
+		player.set_tercera(not player.tercera)
+		hud.toast("Vista exterior" if player.tercera else "Vista desde la cabina", 1.6)
 		return
 	player.set_tercera(not player.tercera)
 	Settings.tercera = player.tercera
