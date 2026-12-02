@@ -324,3 +324,12 @@ Búsqueda: [Separación lógica-render](https://www.gamedev.net/forums/topic/648
 - Sonda: 170/0. Captura sol-09.5-campo: sombras naturales sin corte artificial.
 
 APK: Cosecha3D-arquitectura.apk (59 MB).
+
+## Turno 2 dic (ñ) · textura gigante única sin seams
+
+- **Suelo:** PlaneMesh único (no baldosas). Textura procedural **escala mundial**:
+  albedo freq 0.00017 (antes 0.0045), normal freq 0.00105 (antes 0.0275), tamaño
+  4096×4096 (antes 1024), UV scale (1,1) sin tiling (antes 26×26).
+- **Resultado:** sin patrón repetitivo de baldosas visible. Suelo continuo.
+- Sonda: 170/0. Captura sol-09.5-campo: textura uniforme, natural.
+- APK: Cosecha3D-seamless-signed.apk (59 MB).
