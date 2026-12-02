@@ -21,6 +21,7 @@ var _seeds_snd: AudioStreamWAV
 var _paso_hierba: AudioStreamWAV
 var _paso_grava: AudioStreamWAV
 var _salto: AudioStreamWAV
+var _mala: AudioStreamWAV
 
 
 func _ready() -> void:
@@ -34,6 +35,7 @@ func _ready() -> void:
 	_paso_hierba = _make(0.110, _voice_paso_hierba)
 	_paso_grava = _make(0.090, _voice_paso_grava)
 	_salto = _make(0.200, _voice_salto)
+	_mala = _make(0.240, _voice_mala)
 
 	_loop_player = AudioStreamPlayer.new()
 	_loop_player.stream = _make(1.000, _voice_suction, true)
@@ -146,6 +148,13 @@ func _voice_paso_grava(t: float, d: float) -> float:
 	return (_ruido(t, 2.0) * 0.55 + _ruido(t * 1.7, 3.0) * 0.25) * e
 
 
+## Pieza podrida: un chapoteo blando, tono que cae con ruido humedo.
+func _voice_mala(t: float, d: float) -> float:
+	var f := 210.0 * exp(-t * 7.0) + 55.0
+	var e := exp(-t / (d * 0.32))
+	return (sin(TAU * f * t) * 0.55 + _ruido(t, 4.0) * 0.30 * exp(-t * 18.0)) * e
+
+
 ## Salto: un barrido ascendente corto.
 func _voice_salto(t: float, d: float) -> float:
 	var f := 220.0 + 520.0 * (t / d)
@@ -218,3 +227,7 @@ func salto() -> void:
 ## Aterrizaje: el golpe grave de siempre, mas flojo cuanto menos cae.
 func aterriza(fuerza := 1.0) -> void:
 	_shoot(_thud, randf_range(1.15, 1.3), -14.0 + clampf(fuerza, 0.0, 1.0) * 8.0)
+
+## Una pieza mala entre las recogidas.
+func mala() -> void:
+	_shoot(_mala, randf_range(0.9, 1.1), -5.0)

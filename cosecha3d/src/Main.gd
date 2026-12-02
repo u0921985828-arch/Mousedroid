@@ -46,6 +46,8 @@ var _pop_cd := 0.0
 var ruleta: Control
 var ambiente: Node
 var _boost_t := 0.0             ## segundos de monedas dobles (premio de la ruleta)
+var _malas_carga := 0           ## piezas malas dentro de la carga del jugador
+var _mala_cd := 0.0
 var _combo := 0                 ## zanahorias seguidas sin parar de recoger
 var _combo_t := 0.0             ## tiempo desde la ultima: pasado COMBO_VENTANA se corta
 const COMBO_VENTANA := 1.4
@@ -956,6 +958,7 @@ func _place_granero() -> void:
 
 func _new_game() -> void:
 	player.conduce = null
+	_malas_carga = 0
 	money = 0
 	Progreso.reset()
 	farm.reset()
@@ -1103,21 +1106,33 @@ func _do_dump() -> void:
 	var n := player.dump()
 	if n <= 0:
 		return
+	var malas := mini(_malas_carga, n)
+	_malas_carga = 0
 	# La carga sale de la boquilla y cae en el monton: cuenta y cobra al llegar.
-	acarreo.enviar(player.punto_carga(), deposit.punto_pila(), n, 0.9, Callable(self, "_llega_carga"))
+	acarreo.enviar(player.punto_carga(), deposit.punto_pila(), n, 0.9, Callable(self, "_llega_carga").bind(malas))
 
 
 ## Llegada de la carga del jugador: se pesa, se cobra y se almacena.
-func _llega_carga(n: int) -> void:
-	var pay := _deliver(n, true)
+func _llega_carga(n: int, malas := 0) -> void:
+	var pay := _deliver(n, true, malas)
 	Sfx.dump(n)
-	hud.toast("%d %s · %.1f kg · +%d monedas · semillero x%.2f" % [n, Cfg.plural(), n * Cfg.kg(), pay, Seeds.pay_mult()], 2.0)
+	var buenas := n - malas
+	var txt := "%d %s · %.1f kg · +%d monedas · semillero x%.2f" % [buenas, Cfg.plural(), buenas * Cfg.kg(), pay, Seeds.pay_mult()]
+	if malas > 0:
+		txt += " · %d podridas tiradas" % malas
+	hud.toast(txt, 2.4)
 	_refresh_all()
 
 
 ## Entrega en el granero, venga del jugador o de una maquina: se cobra a precio
 ## de entrega y el genero entra en el almacen para las plantas de procesado.
-func _deliver(n: int, del_jugador: bool) -> int:
+func _deliver(n: int, del_jugador: bool, malas := -1) -> int:
+	# Las de las maquinas se miran al llegar; las del jugador ya vienen contadas.
+	if malas < 0:
+		malas = Cfg.tirar_malas(n)
+		if malas > 0 and player.position.distance_to(deposit.global_position) < 25.0:
+			hud.toast("%d podridas tiradas al descargar" % malas, 1.6)
+	n -= malas
 	delivered += n
 	var pay := int(round(n * Cfg.COIN_PER_CROP * float(Cfg.cultivo()["pago"]) * Seeds.pay_mult() * (2.0 if _boost_t > 0.0 else 1.0)))
 	money += pay
@@ -1262,6 +1277,15 @@ func _on_picked(n: int, _where: Vector3) -> void:
 		Sfx.pop(n, _is_vacuum())
 		_pop_cd = 0.075
 	Seeds.drop(n)
+	# Entre lo recogido, alguna pieza sale mala: se queda en la carga y se tira
+	# al vaciar. Avisa con un chapoteo, sin llenar la pantalla de carteles.
+	var malas := Cfg.tirar_malas(n)
+	if malas > 0:
+		_malas_carga += malas
+		Sfx.mala()
+		if _mala_cd <= 0.0:
+			_mala_cd = 2.5
+			hud.toast("¡Una %s podrida! Se tira al vaciar" % String(Cfg.cultivo()["nombre"]).to_lower(), 1.8)
 	# Combo: cada hito de 25 seguidas paga una propina que crece con el combo.
 	var antes := _combo
 	_combo += n
@@ -1397,6 +1421,7 @@ func _pick_current_sector() -> void:
 func _process(dt: float) -> void:
 	played += dt
 	_pop_cd = maxf(_pop_cd - dt, 0.0)
+	_mala_cd = maxf(_mala_cd - dt, 0.0)
 
 	# Entrada tactil -> jugador.
 	player.input_move = hud.move_vec

@@ -13,6 +13,7 @@ var checks := 0
 
 func run(main: Node3D) -> void:
 	m = main
+	Cfg.sin_malas = true
 	_go()
 
 
@@ -652,6 +653,22 @@ func _render() -> void:
 	_ok("cultivos: el tomate pesa menos que el pepino", float(Cfg.CULTIVOS[2]["kg"]) < float(Cfg.CULTIVOS[3]["kg"]))
 	Settings.cultivo = prev
 	Assets.aplicar_cultivo(prev)
+	# Piezas malas: la tirada sigue la tabla y las descartadas no cobran.
+	Cfg.sin_malas = false
+	var tot := 0
+	for r in 40:
+		tot += Cfg.tirar_malas(500)
+	var frac := float(tot) / 20000.0
+	_ok("malas: la tirada sale cerca de la probabilidad", absf(frac - Cfg.prob_mala()) < 0.012, "%.3f de %.3f" % [frac, Cfg.prob_mala()])
+	Cfg.sin_malas = true
+	_ok("malas: sin azar no sale ninguna", Cfg.tirar_malas(1000) == 0)
+	var dinero0: int = m.money
+	m._deliver(100, true, 0)
+	var pago_buenas: int = m.money - dinero0
+	dinero0 = m.money
+	m._deliver(100, true, 20)
+	var pago_con_malas: int = m.money - dinero0
+	_ok("malas: las descartadas no cobran", pago_con_malas < pago_buenas and pago_con_malas == int(round(pago_buenas * 0.8)), "%d frente a %d" % [pago_con_malas, pago_buenas])
 	_ok("cultivos: se vuelve a la zanahoria", Cfg.cultivo()["id"] == "zanahoria" and _tris(Assets.carrot_mesh) > 0)
 	_num("relieve: normal del suelo", "%s" % ("mapa de ruido real" if Assets.ground_mat.normal_texture != null else "PLANO"))
 	_ok("el suelo tiene relieve fino (normal map)", Assets.ground_mat.normal_enabled and Assets.ground_mat.normal_texture != null)

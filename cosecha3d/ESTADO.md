@@ -166,3 +166,9 @@ Estado de partida: cambios de transporte visible y báscula escritos (`Acarreo.g
 - Paisaje (`Paisaje.gd`): montañas N/O con pinos, valle E/S con río, colinas; vacas y caballos (`Pasto.gd`) fuera de la valla, con mugido y relincho.
 - Herramientas con forma y color propios; pasos, salto y aterrizaje con sonido.
 - Capturas: `SHOTS_NUEVO=1 xvfb-run ... -- --shots` (1280×720 y 854×480). Probe 100/0. APK sin generar, a petición.
+
+## Turno 2 dic (f)
+- Conducir: subir/bajar a cada máquina (G), tercera persona forzada y giro limitado ±2,0 rad.
+- Cultivos como datos: `Cfg.CULTIVOS` (zanahoria, patata, tomate, pepino), ajuste «Cultivo», modelos en `Cultivos.gd`.
+- Piezas malas: tirada por cultivo (`mala`) al recoger y al entregar una máquina; se descartan y no cobran ni suman stock. Aviso + sonido. `Cfg.sin_malas` deja la sonda determinista.
+- Sonda: 110 comprobaciones, 0 fallos.

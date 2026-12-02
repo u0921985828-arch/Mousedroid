@@ -35,16 +35,16 @@ const JUMP_SPEED := 6.0               ## m/s al saltar: ~1 m de altura con la gr
 ## del juego no sabe cual es; lo pregunta con cultivo(), kg() y plural().
 ## formas: "raiz" (zanahoria, Assets), "tuberculo", "fruto", "alargado".
 const CULTIVOS := [
-	{ "id": "zanahoria", "nombre": "Zanahoria", "plural": "zanahorias", "kg": 0.11, "pago": 1.00,
+	{ "id": "zanahoria", "nombre": "Zanahoria", "plural": "zanahorias", "kg": 0.11, "pago": 1.00, "mala": 0.04,
 		"forma": "raiz", "icono": "carrot",
 		"color": Color(0.886, 0.404, 0.102), "color_oscuro": Color(0.541, 0.235, 0.055), "hoja": Color(0.33, 0.60, 0.18) },
-	{ "id": "patata", "nombre": "Patata", "plural": "patatas", "kg": 0.20, "pago": 0.85,
+	{ "id": "patata", "nombre": "Patata", "plural": "patatas", "kg": 0.20, "pago": 0.85, "mala": 0.05,
 		"forma": "tuberculo", "icono": "patata",
 		"color": Color(0.84, 0.69, 0.45), "color_oscuro": Color(0.60, 0.44, 0.27), "hoja": Color(0.24, 0.48, 0.17) },
-	{ "id": "tomate", "nombre": "Tomate", "plural": "tomates", "kg": 0.15, "pago": 1.30,
+	{ "id": "tomate", "nombre": "Tomate", "plural": "tomates", "kg": 0.15, "pago": 1.30, "mala": 0.06,
 		"forma": "fruto", "icono": "tomate",
 		"color": Color(0.90, 0.20, 0.14), "color_oscuro": Color(0.62, 0.09, 0.07), "hoja": Color(0.27, 0.52, 0.19) },
-	{ "id": "pepino", "nombre": "Pepino", "plural": "pepinos", "kg": 0.35, "pago": 1.10,
+	{ "id": "pepino", "nombre": "Pepino", "plural": "pepinos", "kg": 0.35, "pago": 1.10, "mala": 0.04,
 		"forma": "alargado", "icono": "pepino",
 		"color": Color(0.43, 0.62, 0.22), "color_oscuro": Color(0.15, 0.40, 0.14), "hoja": Color(0.22, 0.46, 0.16) },
 ]
@@ -57,6 +57,28 @@ static func cultivo() -> Dictionary:
 ## Peso medio de una pieza del cultivo en uso: lo que marca la bascula.
 static func kg() -> float:
 	return float(cultivo()["kg"])
+
+
+## Para la sonda: pagos y entregas exactos, sin azar.
+static var sin_malas := false
+
+
+## Probabilidad de que una pieza salga mala (podrida, golpeada, pasada).
+static func prob_mala() -> float:
+	if sin_malas:
+		return 0.0
+	return float(cultivo()["mala"])
+
+
+## De n piezas, cuantas salen malas. Binomial por tirada: n llega a unos
+## cientos como mucho por entrega, asi que no hace falta aproximar.
+static func tirar_malas(n: int) -> int:
+	var p := prob_mala()
+	var k := 0
+	for i in n:
+		if randf() < p:
+			k += 1
+	return k
 
 
 static func plural() -> String:
