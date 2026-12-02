@@ -20,7 +20,7 @@ static func _n() -> FastNoiseLite:
 		_ruido = FastNoiseLite.new()
 		_ruido.seed = 4242
 		_ruido.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-		_ruido.frequency = 0.0034
+		_ruido.frequency = 0.00013       ## escala mundial: sin seams visibles
 		_ruido.fractal_octaves = 3
 	return _ruido
 
@@ -30,7 +30,7 @@ static func _f() -> FastNoiseLite:
 		_fino = FastNoiseLite.new()
 		_fino.seed = 91
 		_fino.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-		_fino.frequency = 0.016
+		_fino.frequency = 0.00061        ## escala mundial: detalle sin seams
 		_fino.fractal_octaves = 2
 	return _fino
 

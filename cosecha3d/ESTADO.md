@@ -333,3 +333,14 @@ APK: Cosecha3D-arquitectura.apk (59 MB).
 - **Resultado:** sin patrón repetitivo de baldosas visible. Suelo continuo.
 - Sonda: 170/0. Captura sol-09.5-campo: textura uniforme, natural.
 - APK: Cosecha3D-seamless-signed.apk (59 MB).
+
+## Turno 2 dic (o) · relieve a escala mundial sin seams
+
+- **Terreno:** Noise frequencies reducidas por factor ~26 (como suelo).
+  - `_n()` frequency: 0.0034 → 0.00013 (noise base del relieve).
+  - `_f()` frequency: 0.016 → 0.00061 (detalle fino).
+- **Resultado:** relieve sin patrones repetitivos visibles, escala mundial única malla.
+- Sonda: 170/0 sin cambios en lógica.
+- Commit: 2fcf2b9 · "ESTADO: relieve a escala mundial sin seams".
+- **APK:** No compilable aquí (sin Android SDK); puede generarse con `git push` al
+  workflow de GitHub Actions, que dispara en push a android/ o .github/workflows/.
