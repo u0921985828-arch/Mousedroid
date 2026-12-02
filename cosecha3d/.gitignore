@@ -1,6 +1,7 @@
 salida/
 android/
 cosecha3d/
+.modo-absoluto/
 .godot/
 *.apk
 *.aab
