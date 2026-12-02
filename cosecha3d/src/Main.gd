@@ -701,13 +701,18 @@ func _rebuild_cone() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var steps := 22
 	var inner := reach * Cfg.CLOSE_CLEAN
+	# Hueco en el centro: el cuerpo del jugador no queda tapado por el triangulo.
+	var hueco := minf(0.9, reach * 0.5)
 	# El sector del cono, con el borde mas brillante.
 	for i in steps:
 		var a0 := -half_a + 2.0 * half_a * i / steps
 		var a1 := -half_a + 2.0 * half_a * (i + 1) / steps
 		var p0 := Vector3(sin(a0) * reach, 0, -cos(a0) * reach)
 		var p1 := Vector3(sin(a1) * reach, 0, -cos(a1) * reach)
-		_tri3(st, Vector3.ZERO, p0, p1, Color(1.0, 0.78, 0.30, 0.12))
+		var q0 := Vector3(sin(a0) * hueco, 0, -cos(a0) * hueco)
+		var q1 := Vector3(sin(a1) * hueco, 0, -cos(a1) * hueco)
+		_tri3(st, q0, p0, p1, Color(1.0, 0.78, 0.30, 0.12))
+		_tri3(st, q0, p1, q1, Color(1.0, 0.78, 0.30, 0.12))
 	# Borde del cono: franja fina en el arco y en los dos radios, para que el
 	# limite se lea aunque el relleno sea casi transparente.
 	var rim := 0.07
@@ -1359,6 +1364,7 @@ func _process(dt: float) -> void:
 	var fwd := -player.cam.global_transform.basis.z
 	cone_mi.global_position = Vector3(player.position.x, 0.02, player.position.z)
 	cone_mi.rotation.y = atan2(-fwd.x, -fwd.z)
+	cone_mi.visible = Settings.zona == 2 or (Settings.zona == 1 and player.harvesting())
 
 	var using := player.harvesting()
 	raid.tick(dt, player.position, using and not player.menu_open)

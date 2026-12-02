@@ -9,6 +9,7 @@ var text_scale := 1.0      ## 1.0, 1.25 o 1.5: escala de toda la interfaz, en vi
 var reduce_motion := false ## sin bob de camara ni balanceo de la herramienta
 var invert_y := false      ## mirada vertical invertida (raton, dedo y mando)
 var tercera := false       ## vista en tercera persona
+var zona := 1               ## triangulo de recogida: 0 nunca, 1 solo al recoger, 2 siempre
 const PATH := "user://ajustes.dat"
 
 func _ready() -> void:
@@ -32,6 +33,8 @@ func load_s() -> void:
 		invert_y = f.get_8() == 1
 	if f.get_position() < f.get_length():
 		tercera = f.get_8() == 1
+	if f.get_position() < f.get_length():
+		zona = clampi(f.get_8(), 0, 2)
 	f.close()
 
 func save_s() -> void:
@@ -41,6 +44,7 @@ func save_s() -> void:
 	f.store_float(sens); f.store_8(int(colorblind)); f.store_8(int(lefty))
 	f.store_float(text_scale); f.store_8(int(reduce_motion)); f.store_8(int(invert_y))
 	f.store_8(int(tercera))
+	f.store_8(zona)
 	f.close()
 
 func apply() -> void:
