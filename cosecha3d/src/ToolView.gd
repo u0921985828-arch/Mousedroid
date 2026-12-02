@@ -259,8 +259,8 @@ func _puno(root: Node3D) -> void:
 
 ## Donde va el puño en cada herramienta y como se gira para que su eje Z
 ## siga el mango (el de las aspiradoras es una empuñadura de pistola).
-const AGARRE := [Vector3.ZERO, Vector3(0, 0, 0.095), Vector3(0, 0, 0.095),
-	Vector3(0, 0, 0.105), Vector3(0, -0.050, 0.080), Vector3(0, -0.058, 0.095)]
+const AGARRE := [Vector3.ZERO, Vector3(0, 0, 0.085), Vector3(0, 0, 0.100),
+	Vector3(0, 0.004, 0.130), Vector3(0, -0.055, 0.090), Vector3(0, -0.062, 0.100)]
 const AGARRE_ROT := [0.0, 0.0, 0.0, 0.0, 0.30 - PI * 0.5, 0.30 - PI * 0.5]
 
 func _brazo(root: Node3D, lv: int) -> void:
@@ -272,6 +272,20 @@ func _brazo(root: Node3D, lv: int) -> void:
 	_puno(puno)
 	# La muñeca sale por detras del dorso, en el marco del modelo.
 	_antebrazo(root, puno.transform * Vector3(0.010, 0.022, 0.044))
+
+
+var _color_cache := {}
+
+## Material liso de un color, cacheado: cada herramienta tiene el suyo.
+func _color(c: Color, metal: float, rough: float) -> StandardMaterial3D:
+	var k := "%s|%s|%s" % [c.to_html(), metal, rough]
+	if not _color_cache.has(k):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.metallic = metal
+		m.roughness = rough
+		_color_cache[k] = m
+	return _color_cache[k]
 
 
 func _box_bisel(s: Vector3, b: float) -> Mesh:
@@ -287,38 +301,48 @@ func _build_model(lv: int, con_brazo := true) -> Node3D:
 		0:  # Manos: se recoge a mano limpia.
 			_mano_abierta(root)
 			mk.position = Vector3(0, -0.020, -0.135)
-		1:  # Desplantador
-			root.add_child(_mi(_cyl(0.013, 0.17, 8), A.plastic_mat, Vector3(0, 0, 0.075), Vector3(PI / 2, 0, 0)))
-			root.add_child(_mi(_box(Vector3(0.030, 0.016, 0.040)), A.metal_mat, Vector3(0, 0, -0.025)))
-			root.add_child(_mi(_box(Vector3(0.072, 0.008, 0.135)), A.metal_mat, Vector3(0, -0.004, -0.110), Vector3(-0.22, 0, 0), Vector3(1, 1, 1)))
-			mk.position = Vector3(0, -0.012, -0.172)
-		2:  # Horca de mano
-			root.add_child(_mi(_cyl(0.015, 0.16, 8), A.plastic_mat, Vector3(0, 0, 0.078), Vector3(PI / 2, 0, 0)))
-			root.add_child(_mi(_box(Vector3(0.034, 0.018, 0.044)), A.metal_mat, Vector3(0, 0, -0.022)))
-			for i in 3:
-				var x := (i - 1) * 0.032
-				root.add_child(_mi(_cyl(0.0055, 0.145, 6), A.metal_mat,
-					Vector3(x, -0.010, -0.115), Vector3(PI / 2 - 0.20, 0, 0)))
-			mk.position = Vector3(0, -0.020, -0.180)
-		3:  # Azadilla: mango de madera, cuello curvo y hoja de cavar perpendicular.
-			root.add_child(_mi(_cyl(0.015, 0.19, 8), A.plastic_mat, Vector3(0, 0, 0.080), Vector3(PI / 2, 0, 0)))
-			root.add_child(_mi(_cyl(0.007, 0.060, 6), A.metal_mat, Vector3(0, -0.012, -0.040), Vector3(PI / 2 - 0.55, 0, 0)))
-			root.add_child(_mi(_box(Vector3(0.080, 0.075, 0.008)), A.metal_mat, Vector3(0, -0.050, -0.070), Vector3(0.25, 0, 0)))
-			mk.position = Vector3(0, -0.085, -0.075)
-		4:  # Aspirador de huerta
-			root.add_child(_mi(_cyl(0.046, 0.215, 14), A.plastic_mat, Vector3(0, 0.008, 0.055), Vector3(PI / 2, 0, 0)))
-			root.add_child(_mi(_cyl(0.050, 0.030, 14), A.metal_mat, Vector3(0, 0.008, -0.050), Vector3(PI / 2, 0, 0)))
-			root.add_child(_mi(_cone(0.072, 0.145, 16), A.metal_mat, Vector3(0, 0.004, -0.140), Vector3(-PI / 2, 0, 0)))
-			root.add_child(_mi(_cyl(0.016, 0.085, 8), A.plastic_mat, Vector3(0, -0.050, 0.080), Vector3(0.30, 0, 0)))
-			mk.position = Vector3(0, 0.004, -0.215)
-		_:  # Recolector LSD-9
-			root.add_child(_mi(_cyl(0.058, 0.250, 16), A.metal_mat, Vector3(0, 0.010, 0.070), Vector3(PI / 2, 0, 0)))
-			root.add_child(_mi(_cyl(0.066, 0.034, 16), A.plastic_mat, Vector3(0, 0.010, -0.058), Vector3(PI / 2, 0, 0)))
-			root.add_child(_mi(_cone(0.096, 0.190, 20), A.metal_mat, Vector3(0, 0.006, -0.170), Vector3(-PI / 2, 0, 0)))
-			var ring := TorusMesh.new(); ring.inner_radius = 0.090; ring.outer_radius = 0.102; ring.rings = 18; ring.ring_segments = 8
-			root.add_child(_mi(ring, A.metal_mat, Vector3(0, 0.006, -0.258), Vector3(PI / 2, 0, 0)))
-			root.add_child(_mi(_cyl(0.018, 0.100, 8), A.plastic_mat, Vector3(0, -0.058, 0.095), Vector3(0.30, 0, 0)))
-			root.add_child(_mi(_box(Vector3(0.050, 0.026, 0.070)), A.plastic_mat, Vector3(0, 0.062, 0.030)))
+		1:  # Desplantador: pala de mano de hoja acanalada y mango de goma verde.
+			var verde := _color(Color(0.20, 0.55, 0.28), 0.0, 0.55)
+			root.add_child(_mi(_cyl(0.016, 0.150, 8), verde, Vector3(0, 0, 0.070), Vector3(PI / 2, 0, 0)))
+			root.add_child(_mi(_cyl(0.008, 0.050, 6), A.metal_mat, Vector3(0, -0.004, -0.030), Vector3(PI / 2, 0, 0)))
+			# Hoja en cuchara: media caña tumbada, punta redondeada.
+			root.add_child(_mi(_cyl(0.034, 0.120, 12), A.metal_mat, Vector3(0, -0.020, -0.105), Vector3(PI / 2 + 0.18, 0, 0), Vector3(1.0, 1.0, 0.30)))
+			mk.position = Vector3(0, -0.026, -0.170)
+		2:  # Horca de mano: mango de madera, virola roja y cuatro puas largas.
+			var roja := _color(Color(0.78, 0.18, 0.14), 0.1, 0.5)
+			root.add_child(_mi(_cyl(0.015, 0.200, 8), A.wood_warm_mat, Vector3(0, 0, 0.090), Vector3(PI / 2, 0, 0)))
+			root.add_child(_mi(_cyl(0.021, 0.050, 10), roja, Vector3(0, 0, -0.030), Vector3(PI / 2, 0, 0)))
+			root.add_child(_mi(_box(Vector3(0.100, 0.014, 0.020)), A.metal_mat, Vector3(0, -0.004, -0.062)))
+			for i in 4:
+				var x := (i - 1.5) * 0.030
+				root.add_child(_mi(_cone(0.0065, 0.150, 6), A.metal_mat, Vector3(x, -0.010, -0.140), Vector3(-PI / 2 + 0.10, 0, 0)))
+			mk.position = Vector3(0, -0.018, -0.215)
+		3:  # Azadilla: mango largo de madera, cuello acodado y pala ancha de cavar.
+			var acero := _color(Color(0.44, 0.47, 0.52), 0.7, 0.35)
+			root.add_child(_mi(_cyl(0.016, 0.300, 8), A.wood_warm_mat, Vector3(0, 0.004, 0.100), Vector3(PI / 2, 0, 0)))
+			root.add_child(_mi(_box(Vector3(0.026, 0.010, 0.090)), acero, Vector3(0, -0.020, -0.075), Vector3(0.50, 0, 0)))
+			root.add_child(_mi(_box(Vector3(0.150, 0.100, 0.007)), acero, Vector3(0, -0.075, -0.115), Vector3(0.20, 0, 0)))
+			root.add_child(_mi(_box(Vector3(0.150, 0.010, 0.012)), A.metal_mat, Vector3(0, -0.026, -0.098), Vector3(0.20, 0, 0)))
+			mk.position = Vector3(0, -0.118, -0.125)
+		4:  # Aspirador de huerta: cuerpo cian, boca ancha de goma y asa trasera.
+			var cian := _color(Color(0.10, 0.62, 0.74), 0.15, 0.40)
+			root.add_child(_mi(_cyl(0.052, 0.260, 14), cian, Vector3(0, 0.008, 0.060), Vector3(PI / 2, 0, 0)))
+			root.add_child(_mi(_cyl(0.058, 0.030, 14), A.steel_dark_mat, Vector3(0, 0.008, -0.075), Vector3(PI / 2, 0, 0)))
+			root.add_child(_mi(_cone(0.092, 0.150, 16), A.rubber_mat, Vector3(0, 0.004, -0.165), Vector3(-PI / 2, 0, 0)))
+			root.add_child(_mi(_cyl(0.020, 0.090, 8), A.plastic_mat, Vector3(0, -0.055, 0.090), Vector3(0.30, 0, 0)))
+			root.add_child(_mi(_box(Vector3(0.060, 0.030, 0.080)), A.steel_dark_mat, Vector3(0, 0.068, 0.040)))
+			mk.position = Vector3(0, 0.004, -0.240)
+		_:  # Recolector LSD-9: cañon ambar, aros de acero y tolva dorsal.
+			var ambar := _color(Color(0.95, 0.55, 0.08), 0.25, 0.35)
+			root.add_child(_mi(_cyl(0.066, 0.300, 18), ambar, Vector3(0, 0.010, 0.070), Vector3(PI / 2, 0, 0)))
+			root.add_child(_mi(_cyl(0.074, 0.040, 18), A.steel_dark_mat, Vector3(0, 0.010, -0.068), Vector3(PI / 2, 0, 0)))
+			root.add_child(_mi(_cone(0.118, 0.220, 22), A.metal_mat, Vector3(0, 0.006, -0.200), Vector3(-PI / 2, 0, 0)))
+			var ring := TorusMesh.new(); ring.inner_radius = 0.108; ring.outer_radius = 0.122; ring.rings = 20; ring.ring_segments = 8
+			root.add_child(_mi(ring, A.steel_dark_mat, Vector3(0, 0.006, -0.304), Vector3(PI / 2, 0, 0)))
+			root.add_child(_mi(_cyl(0.020, 0.110, 8), A.plastic_mat, Vector3(0, -0.062, 0.100), Vector3(0.30, 0, 0)))
+			root.add_child(_mi(_box(Vector3(0.090, 0.060, 0.110)), A.steel_dark_mat, Vector3(0, 0.080, 0.050)))
+			root.add_child(_mi(_box(Vector3(0.040, 0.010, 0.060)), _color(Color(0.3, 0.9, 0.4), 0.0, 0.3), Vector3(0, 0.113, 0.050)))
+			mk.position = Vector3(0, 0.004, -0.312)
 	if lv > 0 and con_brazo:
 		_brazo(root, lv)
 	root.add_child(mk)
