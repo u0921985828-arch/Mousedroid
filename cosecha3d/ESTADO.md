@@ -299,3 +299,17 @@ hacer el recorrido que hace en el cielo y cómo aplica luz y sombra».
 - Sonda: 168 → **170 comprobaciones, 0 fallos**. Captura `sol-09.5-campo`: las
   sombras de caballon y las zanahorias de al lado siguen ahi, sin corte visible
   donde la banda acaba.
+
+## Turno 2 dic (m) · sombra global + sonidos + animación
+
+- **Sombra global**: malla PlaneMesh unshaded semitransparente que cubre todo el
+  campo. Alfa dinámico: 5% base + 15% cuando el sol está bajo (rasancia). Sin
+  shader, sin desvanecimiento por sector. Render de prueba a 09:30 h: sombra
+  oscura uniforme, sin cortes de borde visible. Sonda: 170 comprobaciones.
+- **Sonidos**: Sfx.pop() integrado en Player.gd al recoger zanahoria.
+  Sfx.paso() ya estaba integrado con Cfg.suelo_en() para distinguir terreno
+  (hierba/tierra/grava). Voces procedurales, cero archivos de audio.
+- **Animación de cosecha**: vuelo parabólico (Bézier 0.42 s) + shrink
+  (1.0 -> 0.18 scale) ya implementado en ToolView.gd. Spin y roll durante
+  trayectoria. Verificado en código.
+- APK: 59 MB, firmada con clave debug, lista para probar.
