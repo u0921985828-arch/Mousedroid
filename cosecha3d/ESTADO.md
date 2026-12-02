@@ -90,7 +90,7 @@ Plan (peso en min):
 - [x] (10) Carteles de obra: el texto cabe y los postes no lo tapan
 - [x] (14) Estilo unificado: mismo acabado y formas en atrezzo, mano y piezas
 - [x] (14) Mano en condiciones: falanges, nudillos, pulgar, agarre al mango
-- [ ] (8) Commit + push + APK
+- [x] (8) Commit + push + APK
 
 Resultado (2 dic):
 - Probe 82 → 92 comprobaciones, 0 fallos (ruleta: dia, racha, extra, pesos; personaje: guardado y partida antigua).
