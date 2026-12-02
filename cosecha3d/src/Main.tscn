@@ -1,0 +1,20 @@
+[gd_scene load_steps=4 format=3 uid="uid://dn5mlb01xvflf"]
+
+[ext_resource type="Script" path="res://src/Main.gd" id="1_v0fwp"]
+[ext_resource type="Script" path="res://src/SombraGI.gd" id="2_8qh3h"]
+[ext_resource type="Script" path="res://src/Terreno.gd" id="3_5kqnv"]
+
+[sub_resource type="StandardMaterial3D" id="1"]
+albedo_color = Color(0.2, 0.6, 0.2, 1)
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_v0fwp")
+
+[node name="SombraGI" type="Node3D" parent="."]
+script = ExtResource("2_8qh3h")
+
+[node name="Terreno" type="Node3D" parent="."]
+script = ExtResource("3_5kqnv")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Terreno"]
+material_override = SubResource("1")
