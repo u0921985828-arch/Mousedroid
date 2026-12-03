@@ -1,7 +1,7 @@
 extends Node
 ## Instrumentos del dashboard: tacómetro, velocímetro, gauges.
 
-func draw_rpm_gauge(canvas: CanvasLayer, pos: Vector2, radius: float, rpm: float, max_rpm: float) -> void:
+func draw_rpm_gauge(canvas: CanvasItem, pos: Vector2, radius: float, rpm: float, max_rpm: float) -> void:
 	"""Dibujar tacómetro circular."""
 	# Círculo de fondo
 	canvas.draw_circle(pos, radius, Color(0.15, 0.15, 0.15))
@@ -28,7 +28,7 @@ func draw_rpm_gauge(canvas: CanvasLayer, pos: Vector2, radius: float, rpm: float
 		"%.0f RPM" % rpm, 1, -1, Color.WHITE)
 
 
-func draw_speedometer(canvas: CanvasLayer, pos: Vector2, radius: float, speed: float, max_speed: float) -> void:
+func draw_speedometer(canvas: CanvasItem, pos: Vector2, radius: float, speed: float, max_speed: float) -> void:
 	"""Dibujar velocímetro circular."""
 	# Círculo de fondo
 	canvas.draw_circle(pos, radius, Color(0.15, 0.15, 0.15))
@@ -55,7 +55,7 @@ func draw_speedometer(canvas: CanvasLayer, pos: Vector2, radius: float, speed: f
 		"%.0f km/h" % speed, 1, -1, Color.WHITE)
 
 
-func draw_progress_bar(canvas: CanvasLayer, pos: Vector2, width: float, height: float,
+func draw_progress_bar(canvas: CanvasItem, pos: Vector2, width: float, height: float,
 	value: float, label: String, color: Color) -> void:
 	"""Barra de progreso horizontal."""
 	# Fondo
@@ -73,7 +73,7 @@ func draw_progress_bar(canvas: CanvasLayer, pos: Vector2, width: float, height: 
 		"%s: %.0f%%" % [label, value], 0, -1, Color.WHITE)
 
 
-func draw_digital_display(canvas: CanvasLayer, pos: Vector2, width: float, height: float,
+func draw_digital_display(canvas: CanvasItem, pos: Vector2, width: float, height: float,
 	text: String, value: float = 0.0) -> void:
 	"""Display digital tipo LCD."""
 	# Panel

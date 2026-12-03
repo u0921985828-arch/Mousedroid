@@ -1,7 +1,7 @@
 extends Node
 ## Mini-mapa con posición del jugador y puntos de interés.
 
-func draw_minimap(canvas: CanvasLayer, pos: Vector2, width: float, height: float,
+func draw_minimap(canvas: CanvasItem, pos: Vector2, width: float, height: float,
 	player_pos: Vector3 = Vector3.ZERO, zoom: float = 0.1) -> void:
 	"""Dibujar mini-mapa."""
 	# Fondo del mapa
@@ -30,7 +30,7 @@ func draw_minimap(canvas: CanvasLayer, pos: Vector2, width: float, height: float
 		0, -1, Color.WHITE)
 
 
-func draw_field_map(canvas: CanvasLayer, pos: Vector2, width: float, height: float,
+func draw_field_map(canvas: CanvasItem, pos: Vector2, width: float, height: float,
 	sectors_harvested: int, total_sectors: int) -> void:
 	"""Mapa de campo con sectores."""
 	# Panel

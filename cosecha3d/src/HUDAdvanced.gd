@@ -151,7 +151,7 @@ func _draw_debug_info(vp: Rect2i) -> void:
 		"MEM: %.1f MB" % (OS.get_static_memory_usage() / 1024.0 / 1024.0),
 		0, -1, Color.GREEN)
 	draw_string(ThemeDB.fallback_font, Vector2(x + 5, y + 35),
-		"DELTA: %.3f ms" % Engine.get_process_frame_time(),
+		"DELTA: %.3f ms" % (get_process_delta_time() * 1000.0),
 		0, -1, Color.GREEN)
 	draw_string(ThemeDB.fallback_font, Vector2(x + 5, y + 50),
 		"NODES: %d" % get_tree().get_node_count(),
