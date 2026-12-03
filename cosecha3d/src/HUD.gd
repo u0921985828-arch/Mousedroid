@@ -1,4 +1,4 @@
-extends Control
+extends CanvasLayer
 ## HUD profesional. Sistema completo de información y controles.
 
 const Dashboard := preload("res://src/Dashboard.gd")

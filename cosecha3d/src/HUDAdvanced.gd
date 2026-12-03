@@ -1,4 +1,4 @@
-extends Control
+extends CanvasLayer
 ## HUD avanzado. Alertas, estado tareas, overlay contextual.
 
 class Alert:

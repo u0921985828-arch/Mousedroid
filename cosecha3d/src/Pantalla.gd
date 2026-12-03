@@ -1,4 +1,4 @@
-extends Control
+extends CanvasLayer
 ## Pantalla del dashboard de la cabina. Muestra RPM, velocidad, marcha.
 
 var cabina: Node3D
