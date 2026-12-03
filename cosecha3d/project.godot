@@ -13,7 +13,8 @@ config_version=5
 config/name="Cosecha3D"
 config/version="1.0.0"
 config/description="Farming simulation game with 3D machinery and terrain"
-run/main_scene="res://src/Main.tscn"
+config/icon="res://icon/icon.png"
+run/main_scene="res://src/PantallaSplash.tscn"
 
 [debug]
 
