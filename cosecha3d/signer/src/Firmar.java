@@ -26,8 +26,8 @@ public class Firmar {
         cfgs.add(cfg);
         new ApkSigner.Builder(cfgs)
                 .setInputApk(in).setOutputApk(out)
-                .setMinSdkVersion(24)
-                .setV1SigningEnabled(false)
+                .setMinSdkVersion(21)
+                .setV1SigningEnabled(true)
                 .setV2SigningEnabled(true)
                 .build().sign();
 
