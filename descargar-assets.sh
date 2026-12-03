@@ -1,0 +1,36 @@
+#!/bin/bash
+# Descargar assets desde Sketchfab e integrar en Cosecha3D
+
+set -e
+
+ASSETS_DIR="cosecha3d/assets"
+mkdir -p "$ASSETS_DIR/models"
+mkdir -p "$ASSETS_DIR/textures"
+
+echo "=== DESCARGADOR DE ASSETS COSECHA3D ==="
+echo ""
+echo "Modelos recomendados en Sketchfab (CC0):"
+echo "1. 'Low Poly Tractor' by Quaternius"
+echo "2. 'Farming Tractor' by various creators"
+echo "3. 'Simple Farm Equipment'"
+echo ""
+echo "Instrucciones:"
+echo "1. Ir a: https://sketchfab.com"
+echo "2. Buscar: 'tractor low poly'"
+echo "3. Filtrar por: License = CC0"
+echo "4. Descargar archivo .glb o .gltf"
+echo "5. Copiar a: $ASSETS_DIR/models/"
+echo ""
+echo "Texturas recomendadas en AmbientCG:"
+echo "1. soil_grass_01"
+echo "2. metal_corrugated_01"
+echo "3. wood_planks_01"
+echo ""
+echo "Descargar desde: https://ambientcg.com"
+echo "Copiar a: $ASSETS_DIR/textures/"
+echo ""
+echo "Una vez descargados, ejecuta:"
+echo "  cd cosecha3d"
+echo "  godot"
+echo ""
+echo "Después arrastrar los archivos .glb/.gltf a la escena."
