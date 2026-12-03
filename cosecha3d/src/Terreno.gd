@@ -10,7 +10,7 @@ func _ready() -> void:
 	noise = FastNoiseLite.new()
 	noise.noise_type = FastNoiseLite.TYPE_PERLIN
 	noise.frequency = 0.0001
-	noise.fractal_type = FastNoiseLite.FRACTAL_BROWNIAN
+	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
 	noise.fractal_octaves = 6
 
 	# Crear malla

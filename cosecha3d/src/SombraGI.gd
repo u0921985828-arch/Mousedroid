@@ -30,7 +30,6 @@ func _setup_sun() -> void:
 
 func _setup_gi() -> void:
 	env = Environment.new()
-	env.ambient_light_source = Environment.AMBIENT_LIGHT_DISABLED
 	env.ambient_light_energy = 0.3
 
 	# SSGI: Screen-space global illumination
@@ -47,7 +46,6 @@ func _setup_gi() -> void:
 
 	# Reflexiones
 	env.reflection_source = Environment.REFLECTION_SOURCE_DISABLED
-	env.ambient_light_reflection_source = Environment.AMBIENT_LIGHT_REFLECTION_SOURCE_DISABLED
 
 	var world_env = WorldEnvironment.new()
 	world_env.environment = env
@@ -71,15 +69,15 @@ func actualizar_luz_hora(hora: float) -> void:
 	if not sun:
 		return
 
-	var elevacion := Sol.elevacion(hora)
-	var azimuth := Sol.azimuth(hora)
+	var elevacion: float = Sol.elevacion(hora)
+	var azimuth: float = Sol.azimuth(hora)
 
 	sun.rotation.x = -deg_to_rad(elevacion)
 	sun.rotation.y = deg_to_rad(azimuth)
 
 	# Color dinámico
-	var color := Sol.color(hora)
-	var energia := Sol.energia(hora)
+	var color: Color = Sol.color(hora)
+	var energia: float = Sol.energia(hora)
 
 	sun.light_color = color
 	sun.energy_multiplier = energia
