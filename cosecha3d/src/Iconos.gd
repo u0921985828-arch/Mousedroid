@@ -1,7 +1,7 @@
 extends Node
 ## Iconos dibujados por código. Sin emojis.
 
-func draw_icon_fuel(canvas: CanvasLayer, pos: Vector2, size: float, color: Color) -> void:
+func draw_icon_fuel(canvas: CanvasItem, pos: Vector2, size: float, color: Color) -> void:
 	"""Icono de combustible (tanque)."""
 	var w = size / 3
 	var h = size
@@ -11,7 +11,7 @@ func draw_icon_fuel(canvas: CanvasLayer, pos: Vector2, size: float, color: Color
 	canvas.draw_rect(Rect2(pos.x - w / 4, pos.y - 5, w / 2, 5), color, false, 2.0)
 
 
-func draw_icon_temperature(canvas: CanvasLayer, pos: Vector2, size: float, color: Color) -> void:
+func draw_icon_temperature(canvas: CanvasItem, pos: Vector2, size: float, color: Color) -> void:
 	"""Icono de temperatura (termómetro)."""
 	var r = size / 4
 	# Bulbo
@@ -20,7 +20,7 @@ func draw_icon_temperature(canvas: CanvasLayer, pos: Vector2, size: float, color
 	canvas.draw_line(pos - Vector2(0, r), pos - Vector2(0, size), color, 2.0)
 
 
-func draw_icon_speed(canvas: CanvasLayer, pos: Vector2, size: float, color: Color) -> void:
+func draw_icon_speed(canvas: CanvasItem, pos: Vector2, size: float, color: Color) -> void:
 	"""Icono de velocidad (punta de flecha)."""
 	var points = PackedVector2Array([
 		pos + Vector2(0, -size / 2),
@@ -31,7 +31,7 @@ func draw_icon_speed(canvas: CanvasLayer, pos: Vector2, size: float, color: Colo
 	canvas.draw_colored_polygon(points, color)
 
 
-func draw_icon_rpm(canvas: CanvasLayer, pos: Vector2, size: float, color: Color) -> void:
+func draw_icon_rpm(canvas: CanvasItem, pos: Vector2, size: float, color: Color) -> void:
 	"""Icono de RPM (círculo con puntos)."""
 	canvas.draw_circle(pos, size / 2, color, false, 2.0)
 	# Tres puntos alrededor
@@ -41,7 +41,7 @@ func draw_icon_rpm(canvas: CanvasLayer, pos: Vector2, size: float, color: Color)
 		canvas.draw_circle(p, 2, color)
 
 
-func draw_icon_location(canvas: CanvasLayer, pos: Vector2, size: float, color: Color) -> void:
+func draw_icon_location(canvas: CanvasItem, pos: Vector2, size: float, color: Color) -> void:
 	"""Icono de posición (alfiler)."""
 	var r = size / 2
 	# Punta
@@ -50,7 +50,7 @@ func draw_icon_location(canvas: CanvasLayer, pos: Vector2, size: float, color: C
 	canvas.draw_circle(pos - Vector2(0, size / 2), r, color, false, 2.0)
 
 
-func draw_icon_battery(canvas: CanvasLayer, pos: Vector2, size: float, percent: float, color: Color) -> void:
+func draw_icon_battery(canvas: CanvasItem, pos: Vector2, size: float, percent: float, color: Color) -> void:
 	"""Icono de batería/combustible."""
 	var w = size / 2
 	var h = size
@@ -63,7 +63,7 @@ func draw_icon_battery(canvas: CanvasLayer, pos: Vector2, size: float, percent: 
 	canvas.draw_line(pos + Vector2(-w / 4, -3), pos + Vector2(w / 4, -3), color, 2.0)
 
 
-func draw_icon_warning(canvas: CanvasLayer, pos: Vector2, size: float, color: Color) -> void:
+func draw_icon_warning(canvas: CanvasItem, pos: Vector2, size: float, color: Color) -> void:
 	"""Icono de advertencia (triángulo)."""
 	var points = PackedVector2Array([
 		pos + Vector2(0, -size / 2),
@@ -75,7 +75,7 @@ func draw_icon_warning(canvas: CanvasLayer, pos: Vector2, size: float, color: Co
 	canvas.draw_circle(pos, 2, Color.BLACK)
 
 
-func draw_icon_ok(canvas: CanvasLayer, pos: Vector2, size: float, color: Color) -> void:
+func draw_icon_ok(canvas: CanvasItem, pos: Vector2, size: float, color: Color) -> void:
 	"""Icono de OK (check)."""
 	var points = PackedVector2Array([
 		pos + Vector2(-size / 3, 0),
@@ -85,7 +85,7 @@ func draw_icon_ok(canvas: CanvasLayer, pos: Vector2, size: float, color: Color) 
 	canvas.draw_polyline(points, color, 3.0)
 
 
-func draw_icon_arrow(canvas: CanvasLayer, pos: Vector2, size: float, direction: int, color: Color) -> void:
+func draw_icon_arrow(canvas: CanvasItem, pos: Vector2, size: float, direction: int, color: Color) -> void:
 	"""Icono de flecha. Direction: 0=arriba, 1=derecha, 2=abajo, 3=izquierda."""
 	var angle = (direction * PI / 2.0)
 	var end = pos + Vector2(cos(angle), sin(angle)) * size
