@@ -19,7 +19,7 @@ func animar_brazo_cosechador(node: Node3D, posicion: float) -> void:
 		tween.kill()
 
 	tween = create_tween()
-	tween.set_trans(Tween.TRANS_SMOOTH)
+	tween.set_trans(Tween.TRANS_QUAD)
 	tween.set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(node, "rotation:x", posicion * PI / 4, 0.5)
 
