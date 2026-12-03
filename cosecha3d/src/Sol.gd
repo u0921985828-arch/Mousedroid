@@ -13,8 +13,6 @@ static func azimuth(hora: float) -> float:
 
 static func color(hora: float) -> Color:
 	"""Color dinámico según hora."""
-	var factor = sin((hora / 24.0) * PI)
-
 	if hora < 6:  # Noche
 		return Color(0.1, 0.1, 0.2)
 	elif hora < 12:  # Mañana
@@ -27,5 +25,4 @@ static func color(hora: float) -> Color:
 
 static func energia(hora: float) -> float:
 	"""Intensidad lumínica."""
-	var factor = sin((hora / 24.0) * PI)
-	return max(0.3, factor)
+	return max(0.3, sin((hora / 24.0) * PI))

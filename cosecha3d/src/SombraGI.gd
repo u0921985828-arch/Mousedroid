@@ -83,6 +83,7 @@ func actualizar_luz_hora(hora: float) -> void:
 	sun.energy_multiplier = energia
 
 
-func _process(dt: float) -> void:
-	# Actualización en tiempo real de sombras
+func _process(_delta: float) -> void:
+	if not sun:
+		return
 	sun.shadow_atlas_size = 16384
