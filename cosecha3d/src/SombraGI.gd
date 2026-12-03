@@ -21,9 +21,9 @@ func _setup_sun() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = 100.0
 	sun.directional_shadow_fade_start = 0.75
-	sun.shadow_blur = 0.5
-	sun.shadow_bias = 0.03
-	sun.shadow_normal_bias = 2.2
+	sun.shadow_blur = 2.0
+	sun.shadow_bias = 0.01
+	sun.shadow_normal_bias = 1.0
 	sun.energy_multiplier = 1.5
 	add_child(sun)
 
@@ -87,4 +87,4 @@ func actualizar_luz_hora(hora: float) -> void:
 
 func _process(dt: float) -> void:
 	# Actualización en tiempo real de sombras
-	sun.shadow_atlas_size = 4096
+	sun.shadow_atlas_size = 16384
