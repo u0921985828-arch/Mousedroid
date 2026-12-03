@@ -19,6 +19,16 @@ var active_task: String = ""
 var task_progress: float = 0.0
 var fps: int = 0
 var debug_mode: bool = false
+var canvas_control: Control
+
+
+func _ready() -> void:
+	# Crear Control hijo que hará el dibujo
+	canvas_control = Control.new()
+	canvas_control.anchors_preset = Control.PRESET_FULL_RECT
+	canvas_control.custom_minimum_size = get_viewport_rect().size
+	add_child(canvas_control)
+	canvas_control.draw.connect(_on_canvas_draw)
 
 
 func _process(dt: float) -> void:
@@ -33,7 +43,8 @@ func _process(dt: float) -> void:
 
 	# FPS
 	fps = Engine.get_frames_per_second()
-	queue_redraw()
+	if canvas_control:
+		canvas_control.queue_redraw()
 
 
 func add_alert(message: String, alert_type: int = 0, duration: float = 3.0) -> void:
@@ -53,8 +64,8 @@ func clear_task() -> void:
 	task_progress = 0.0
 
 
-func _draw() -> void:
-	var vp = get_viewport().get_visible_rect()
+func _on_canvas_draw() -> void:
+	var vp = canvas_control.get_rect()
 
 	# Alertas (top-center)
 	_draw_alerts(vp)
@@ -68,7 +79,7 @@ func _draw() -> void:
 		_draw_debug_info(vp)
 
 
-func _draw_alerts(vp: Rect2i) -> void:
+func _draw_alerts(vp: Rect2) -> void:
 	"""Dibujar alertas en la parte superior central."""
 	var y_offset = 40
 
@@ -92,19 +103,19 @@ func _draw_alerts(vp: Rect2i) -> void:
 		# Panel
 		var text_width = 300
 		var x = vp.size.x / 2 - text_width / 2
-		draw_rect(Rect2(x - 10, y_offset - 15, text_width + 20, 30),
+		canvas_control.draw_rect(Rect2(x - 10, y_offset - 15, text_width + 20, 30),
 			Color(0, 0, 0, alpha * 0.7))
-		draw_rect(Rect2(x - 10, y_offset - 15, text_width + 20, 30),
+		canvas_control.draw_rect(Rect2(x - 10, y_offset - 15, text_width + 20, 30),
 			color, false, 2.0)
 
 		# Texto
-		draw_string(ThemeDB.fallback_font, Vector2(x, y_offset),
+		canvas_control.draw_string(ThemeDB.fallback_font, Vector2(x, y_offset),
 			alert.message, 1, text_width, 14, color)
 
 		y_offset += 40
 
 
-func _draw_task_progress(vp: Rect2i) -> void:
+func _draw_task_progress(vp: Rect2) -> void:
 	"""Dibujar progreso de tarea actual."""
 	var x = 20
 	var y = vp.size.y - 80
@@ -112,11 +123,11 @@ func _draw_task_progress(vp: Rect2i) -> void:
 	var height = 60
 
 	# Panel
-	draw_rect(Rect2(x, y, width, height), Color(0, 0, 0, 0.8))
-	draw_rect(Rect2(x, y, width, height), Color(0.3, 0.6, 0.3), false, 2.0)
+	canvas_control.draw_rect(Rect2(x, y, width, height), Color(0, 0, 0, 0.8))
+	canvas_control.draw_rect(Rect2(x, y, width, height), Color(0.3, 0.6, 0.3), false, 2.0)
 
 	# Título
-	draw_string(ThemeDB.fallback_font, Vector2(x + 10, y + 10),
+	canvas_control.draw_string(ThemeDB.fallback_font, Vector2(x + 10, y + 10),
 		"TAREA: %s" % active_task, 0, -1, 14, Color.WHITE)
 
 	# Barra de progreso
@@ -125,38 +136,38 @@ func _draw_task_progress(vp: Rect2i) -> void:
 	var bar_width = width - 20
 	var bar_height = 15
 
-	draw_rect(Rect2(bar_x, bar_y, bar_width, bar_height), Color(0.1, 0.1, 0.1))
+	canvas_control.draw_rect(Rect2(bar_x, bar_y, bar_width, bar_height), Color(0.1, 0.1, 0.1))
 	var fill_width = bar_width * (task_progress / 100.0)
-	draw_rect(Rect2(bar_x, bar_y, fill_width, bar_height), Color(0.4, 1.0, 0.4))
-	draw_rect(Rect2(bar_x, bar_y, bar_width, bar_height), Color.WHITE, false, 1.0)
+	canvas_control.draw_rect(Rect2(bar_x, bar_y, fill_width, bar_height), Color(0.4, 1.0, 0.4))
+	canvas_control.draw_rect(Rect2(bar_x, bar_y, bar_width, bar_height), Color.WHITE, false, 1.0)
 
 	# Porcentaje
-	draw_string(ThemeDB.fallback_font, Vector2(bar_x + bar_width / 2 - 15, bar_y + 2),
+	canvas_control.draw_string(ThemeDB.fallback_font, Vector2(bar_x + bar_width / 2 - 15, bar_y + 2),
 		"%.0f%%" % task_progress, 0, -1, 12, Color.WHITE)
 
 
-func _draw_debug_info(vp: Rect2i) -> void:
+func _draw_debug_info(vp: Rect2) -> void:
 	"""Dibujar información de debug."""
 	var x = vp.size.x - 180
 	var y = 10
 
 	# Panel
-	draw_rect(Rect2(x, y, 170, 80), Color(0, 0, 0, 0.8))
-	draw_rect(Rect2(x, y, 170, 80), Color(0.5, 0.5, 0.5), false, 1.0)
+	canvas_control.draw_rect(Rect2(x, y, 170, 80), Color(0, 0, 0, 0.8))
+	canvas_control.draw_rect(Rect2(x, y, 170, 80), Color(0.5, 0.5, 0.5), false, 1.0)
 
 	# Información
-	draw_string(ThemeDB.fallback_font, Vector2(x + 5, y + 5),
+	canvas_control.draw_string(ThemeDB.fallback_font, Vector2(x + 5, y + 5),
 		"FPS: %d" % fps, 0, -1, 12, Color.GREEN)
-	draw_string(ThemeDB.fallback_font, Vector2(x + 5, y + 20),
+	canvas_control.draw_string(ThemeDB.fallback_font, Vector2(x + 5, y + 20),
 		"MEM: %.1f MB" % (OS.get_static_memory_usage() / 1024.0 / 1024.0),
 		0, -1, 12, Color.GREEN)
-	draw_string(ThemeDB.fallback_font, Vector2(x + 5, y + 35),
+	canvas_control.draw_string(ThemeDB.fallback_font, Vector2(x + 5, y + 35),
 		"DELTA: %.3f ms" % (get_process_delta_time() * 1000.0),
 		0, -1, 12, Color.GREEN)
-	draw_string(ThemeDB.fallback_font, Vector2(x + 5, y + 50),
+	canvas_control.draw_string(ThemeDB.fallback_font, Vector2(x + 5, y + 50),
 		"NODES: %d" % get_tree().get_node_count(),
 		0, -1, 12, Color.GREEN)
-	draw_string(ThemeDB.fallback_font, Vector2(x + 5, y + 65),
+	canvas_control.draw_string(ThemeDB.fallback_font, Vector2(x + 5, y + 65),
 		"DEBUG: ON",
 		0, -1, 12, Color.YELLOW)
 
@@ -164,4 +175,5 @@ func _draw_debug_info(vp: Rect2i) -> void:
 func toggle_debug() -> void:
 	"""Alternar modo debug."""
 	debug_mode = !debug_mode
-	queue_redraw()
+	if canvas_control:
+		canvas_control.queue_redraw()
