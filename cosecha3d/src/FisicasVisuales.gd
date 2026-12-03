@@ -3,7 +3,6 @@ extends Node3D
 
 var particulas_polvo: GPUParticles3D
 var particulas_agua: GPUParticles3D
-var deformacion_terreno: TerrainData
 
 
 func _ready() -> void:

@@ -36,7 +36,7 @@ func _input(ev: InputEvent) -> void:
 
 	# Touch en zona del volante para girar
 	if ev.pressed:
-		var screen_pos := ev.position
+		var screen_pos: Vector2 = ev.position
 		# Dividir pantalla: izq=girar, der=velocidad
 		if screen_pos.x < get_viewport().get_visible_rect().size.x / 2:
 			pass  ## girar

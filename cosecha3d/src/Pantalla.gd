@@ -1,4 +1,4 @@
-extends CanvasLayer
+extends Control
 ## Pantalla del dashboard de la cabina. Muestra RPM, velocidad, marcha.
 
 var cabina: Node3D
@@ -54,7 +54,7 @@ func _draw() -> void:
 	)
 
 	# Marcha
-	var marcha_str := ["N", "F", "A"][marcha + 1]
+	var marcha_str: String = ["N", "F", "A"][marcha + 1]
 	draw_string(
 		ThemeDB.fallback_font,
 		Vector2(vp_size.x - 180, vp_size.y - 40),

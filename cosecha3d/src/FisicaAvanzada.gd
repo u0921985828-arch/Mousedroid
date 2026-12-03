@@ -14,7 +14,7 @@ func calcular_velocidad_pendiente(pendiente: float, velocidad: float) -> float:
 
 func aplicar_friccion(velocidad: Vector3, dt: float) -> Vector3:
 	"""Aplicar fricción al movimiento."""
-	return velocity * pow(1.0 - friccion_suelo, dt)
+	return velocidad * pow(1.0 - friccion_suelo, dt)
 
 
 func simular_deformacion_terreno(pos: Vector3, fuerza: float) -> Dictionary:
@@ -38,9 +38,9 @@ func calcular_deslizamiento(pendiente: float, peso: float) -> Vector3:
 
 func aplicar_amortiguacion(velocidad: Vector3, amortiguacion: float, dt: float) -> Vector3:
 	"""Suavizar cambios de velocidad."""
-	return velocity.lerp(Vector3.ZERO, amortiguacion * dt)
+	return velocidad.lerp(Vector3.ZERO, amortiguacion * dt)
 
 
 func calcular_impacto(velocidad: Vector3, dureza: float = 1.0) -> float:
 	"""Calcular magnitud de impacto."""
-	return velocity.length() * dureza
+	return velocidad.length() * dureza

@@ -7,7 +7,7 @@ var modelos_cache: Dictionary = {}
 
 func _ready() -> void:
 	if not DirAccess.dir_exists_absolute(cache_dir):
-		DirAccess.make_absolute(cache_dir)
+		DirAccess.make_dir_absolute(cache_dir)
 
 
 func cargar_modelo_local(path: String) -> Node3D:

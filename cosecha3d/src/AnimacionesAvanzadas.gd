@@ -19,7 +19,7 @@ func animar_brazo_cosechador(node: Node3D, posicion: float) -> void:
 		tween.kill()
 
 	tween = create_tween()
-	tween.set_trans(Tween.TRANS_SMOOTH)
+	tween.set_trans(Tween.TRANS_QUAD)
 	tween.set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(node, "rotation:x", posicion * PI / 4, 0.5)
 
@@ -76,7 +76,7 @@ func desvanecimiento_entrada(node: Node3D, duracion: float = 1.0) -> void:
 
 	var material = StandardMaterial3D.new()
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.alpha_scissor = BaseMaterial3D.ALPHA_SCISSOR_DISCARD
+	material.alpha_scissor = BaseMaterial3D.ALPHA_SCISSOR
 
 	if node is MeshInstance3D:
 		node.material_override = material

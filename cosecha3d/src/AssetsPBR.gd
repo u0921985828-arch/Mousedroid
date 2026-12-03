@@ -34,7 +34,7 @@ func _build_pbr_materials() -> void:
 
 	# Cristal (windows, pantalla)
 	cristal_mat = StandardMaterial3D.new()
-	cristal_mat.transparency = BaseMaterial3D.TRANSPARENCY_GLASS
+	cristal_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	cristal_mat.albedo_color = Color(0.8, 0.9, 1.0, 0.1)
 	cristal_mat.metallic = 0.0
 	cristal_mat.roughness = 0.1
