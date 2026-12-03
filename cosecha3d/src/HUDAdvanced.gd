@@ -26,7 +26,6 @@ func _ready() -> void:
 	# Crear Control hijo que hará el dibujo
 	canvas_control = Control.new()
 	canvas_control.anchors_preset = Control.PRESET_FULL_RECT
-	canvas_control.custom_minimum_size = get_viewport_rect().size
 	add_child(canvas_control)
 	canvas_control.draw.connect(_on_canvas_draw)
 
