@@ -36,20 +36,22 @@ func _ready() -> void:
 
 func _deformar_terreno() -> void:
 	"""Deformar malla con ruido."""
-	var mesh = mesh_instance.mesh
-	var verts = mesh.get_faces()
+	var base_mesh = mesh_instance.mesh as PlaneMesh
+	var surface_tool = SurfaceTool.new()
+	surface_tool.create_from(base_mesh, 0)
 
-	for i in range(0, verts.size(), 3):
-		var v = verts[i]
+	var verts = surface_tool.get_vertex_count()
+	for i in range(verts):
+		var v = surface_tool.get_vertex(i)
 		var altura = noise.get_noise_3d(v.x, 0, v.z) * 50.0
-		verts[i] = Vector3(v.x, altura, v.z)
+		surface_tool.set_vertex(i, Vector3(v.x, altura, v.z))
 
-		if i + 1 < verts.size():
-			v = verts[i + 1]
-			altura = noise.get_noise_3d(v.x, 0, v.z) * 50.0
-			verts[i + 1] = Vector3(v.x, altura, v.z)
+	var new_mesh = surface_tool.commit()
+	mesh_instance.mesh = new_mesh
 
-		if i + 2 < verts.size():
-			v = verts[i + 2]
-			altura = noise.get_noise_3d(v.x, 0, v.z) * 50.0
-			verts[i + 2] = Vector3(v.x, altura, v.z)
+	# Crear colisionador simple
+	var collider = StaticBody3D.new()
+	var shape = CollisionShape3D.new()
+	shape.shape = mesh_instance.mesh.create_trimesh_shape()
+	collider.add_child(shape)
+	add_child(collider)

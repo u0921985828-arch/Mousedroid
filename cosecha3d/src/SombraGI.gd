@@ -30,19 +30,14 @@ func _setup_sun() -> void:
 
 func _setup_gi() -> void:
 	env = Environment.new()
-	env.ambient_light_energy = 0.3
+	env.ambient_light_energy = 0.5
+	env.ambient_light_source = Environment.AMBIENT_LIGHT_DISABLED
 
 	# SSGI: Screen-space global illumination
-	env.ssgi_enabled = true
-	env.ssgi_max_steps = 64
-	env.ssgi_ray_count = 4
+	env.ssgi_enabled = false
 
 	# SDFGI: Signed distance field global illumination (tiempo real)
-	env.sdfgi_enabled = true
-	env.sdfgi_max_distance = 100.0
-	env.sdfgi_cascade_count = 8
-	env.sdfgi_use_occlusion = true
-	env.sdfgi_read_sky_light = true
+	env.sdfgi_enabled = false
 
 	# Reflexiones
 	env.reflection_source = Environment.REFLECTION_SOURCE_DISABLED
