@@ -36,9 +36,8 @@ func _draw() -> void:
 		ThemeDB.fallback_font,
 		Vector2(vp_size.x - 180, vp_size.y - 80),
 		"RPM: %.0f" % rpm,
-		HORIZONTAL_ALIGNMENT_LEFT,
+		0,
 		-1,
-		16,
 		Color.WHITE
 	)
 
@@ -47,9 +46,8 @@ func _draw() -> void:
 		ThemeDB.fallback_font,
 		Vector2(vp_size.x - 180, vp_size.y - 60),
 		"V: %.1f km/h" % velocidad,
-		HORIZONTAL_ALIGNMENT_LEFT,
+		0,
 		-1,
-		16,
 		Color.WHITE
 	)
 
@@ -59,9 +57,8 @@ func _draw() -> void:
 		ThemeDB.fallback_font,
 		Vector2(vp_size.x - 180, vp_size.y - 40),
 		"M: %s" % marcha_str,
-		HORIZONTAL_ALIGNMENT_LEFT,
+		0,
 		-1,
-		16,
 		Color.WHITE
 	)
 
