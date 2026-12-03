@@ -1,5 +1,5 @@
 extends Node3D
-## Coordinador del juego. Máquinas, HUD, cámara, entrada.
+## Coordinador del juego. Máquinas, HUD, cámara, entrada, optimización.
 
 const Maquina := preload("res://src/Maquina.gd")
 const HUDManager := preload("res://src/HUDManager.gd")
@@ -7,6 +7,8 @@ const HUDManager := preload("res://src/HUDManager.gd")
 var maquina: Maquina
 var hud_manager: HUDManager
 var camara_principal: Camera3D
+var optimizacion: Node3D
+var object_pool: Node
 
 
 func _ready() -> void:
@@ -24,6 +26,19 @@ func _ready() -> void:
 	camara_principal.look_at(Vector3(0, 0, 0), Vector3.UP)
 	add_child(camara_principal)
 	camara_principal.current = true
+
+	# Optimización rendering
+	optimizacion = Node3D.new()
+	var OptimizacionRendering = load("res://src/OptimizacionRendering.gd")
+	var opt_script = OptimizacionRendering.new()
+	optimizacion.set_script(OptimizacionRendering)
+	add_child(optimizacion)
+
+	# Object pooling
+	object_pool = Node.new()
+	var ObjectPool = load("res://src/ObjectPool.gd")
+	object_pool.set_script(ObjectPool)
+	add_child(object_pool)
 
 
 func _process(_dt: float) -> void:
