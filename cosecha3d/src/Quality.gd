@@ -95,6 +95,14 @@ func _process(dt: float) -> void:
 		_cooldown = 3.5                # subir con mas calma que bajar
 
 
+## Tras una carga larga la ventana de medida esta llena de fotogramas lentos que
+## no son del juego: se descarta para que el regulador no baje el escalon por ellos.
+func reiniciar_ventana() -> void:
+	_periods.fill(TARGET)
+	_filled = 0
+	_cooldown = 2.0
+
+
 func set_tier(t: int) -> void:
 	t = clampi(t, 0, 4)
 	if t == tier:

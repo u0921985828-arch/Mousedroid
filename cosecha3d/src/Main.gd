@@ -78,19 +78,30 @@ var _shots := false
 ## son diez llamadas a get_ticks_usec en toda la partida.
 var tiempos: Dictionary = {}
 var _t_fase := 0
+## La pantalla de Inicio monta el juego por fases y dibuja su barra entre una y
+## otra: con esto en true cada fase cede un fotograma. Fuera de ella (sonda,
+## capturas) el montaje va de corrido y no se salta ni un fotograma.
+var desde_inicio := false
+signal fase_lista(nombre: String, hechas: int, total: int)
+signal construido
+const FASES_TOTAL := 10
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	_probe = "--probe" in args
 	_shots = "--shots" in args
+	# Mientras se monta por fases no puede correr ni _process ni la entrada: el
+	# jugador y el HUD todavia no existen.
+	if desde_inicio:
+		process_mode = Node.PROCESS_MODE_DISABLED
 	_t_fase = Time.get_ticks_usec()
 	_build_environment()
-	_fase("entorno")
+	await _fase("entorno")
 	_build_ground()
-	_fase("suelo")
+	await _fase("suelo")
 	_build_scenery()
-	_fase("decorado")
+	await _fase("decorado")
 
 	field = Field.new()
 	field.extra = _matas_sector
@@ -101,7 +112,7 @@ func _ready() -> void:
 	field.sector_completed.connect(_on_sector_completed)
 	field.dorada_cogida.connect(_on_dorada)
 
-	_fase("campo")
+	await _fase("campo")
 
 	player = Player.new()
 	player.name = "Jugador"
@@ -138,7 +149,7 @@ func _ready() -> void:
 			hud.toast("La planta aparta %d %s malas" % [n, Cfg.plural()] if n > 1 else "La planta aparta una pieza mala", 1.6))
 	farm.changed.connect(_refresh_farm)
 
-	_fase("jugador y granja")
+	await _fase("jugador y granja")
 
 	_build_cone()
 	_build_particles()
@@ -150,16 +161,16 @@ func _ready() -> void:
 	ambiente.name = "Ambiente"
 	add_child(ambiente)
 	ambiente.fauna = fauna
-	_fase("cono, aire y ambiente")
+	await _fase("cono, aire y ambiente")
 	_build_animales()
-	_fase("animales")
+	await _fase("animales")
 	var paisaje: Node3D = (preload("res://src/Paisaje.gd") as GDScript).new()
 	paisaje.name = "Paisaje"
 	add_child(paisaje)
 	paisaje.poblar(player, _estorbos)
 	ambiente.pasto = paisaje.pasto
 	# Parcela del vecino, junto al borde este de la finca (dentro del alcance del jugador).
-	_fase("paisaje")
+	await _fase("paisaje")
 	raid = RaidScript.new()
 	raid.name = "ParcelaVecino"
 	raid.position = Vector3(Cfg.FIELD_SIZE * 0.5 + 9.0, 0.0, 0.0)
@@ -172,7 +183,7 @@ func _ready() -> void:
 	# paneles con ancla 0 quedaban bien de chiripa (el desplazamiento es
 	# absoluto) y todo lo anclado a la derecha o abajo se iba a coordenadas
 	# negativas. Los botones existian y eran invisibles.
-	_fase("parcela del vecino")
+	await _fase("parcela del vecino")
 	var ui := CanvasLayer.new()
 	ui.name = "UI"
 	add_child(ui)
@@ -245,11 +256,14 @@ func _ready() -> void:
 	if not _probe and not _shots:
 		_metas_inicio()
 
-	_fase("interfaz y guardado")
+	await _fase("interfaz y guardado")
 	_refresh_all()
 	if not _probe and not _shots and ruleta.disponible():
 		hud.toast("Tienes una tirada en la ruleta" if Progreso.racha == 0
 			else "Ruleta lista · racha de %d dias" % Progreso.racha, 4.0)
+	if desde_inicio:
+		process_mode = Node.PROCESS_MODE_INHERIT
+	construido.emit()
 	if _probe:
 		_run_probe()
 	elif _shots:
@@ -263,7 +277,10 @@ func _ready() -> void:
 func _fase(nombre: String) -> void:
 	var t := Time.get_ticks_usec()
 	tiempos[nombre] = (t - _t_fase) / 1000.0
-	_t_fase = t
+	fase_lista.emit(nombre, tiempos.size(), FASES_TOTAL)
+	if desde_inicio:
+		await get_tree().process_frame
+	_t_fase = Time.get_ticks_usec()
 
 
 # ------------------------------------------------------------------- el mundo ---
