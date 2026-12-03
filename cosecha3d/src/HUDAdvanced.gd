@@ -99,7 +99,7 @@ func _draw_alerts(vp: Rect2i) -> void:
 
 		# Texto
 		draw_string(ThemeDB.fallback_font, Vector2(x, y_offset),
-			alert.message, 1, text_width, color)
+			alert.message, 1, text_width, 14, color)
 
 		y_offset += 40
 
@@ -117,7 +117,7 @@ func _draw_task_progress(vp: Rect2i) -> void:
 
 	# Título
 	draw_string(ThemeDB.fallback_font, Vector2(x + 10, y + 10),
-		"TAREA: %s" % active_task, 0, -1, Color.WHITE)
+		"TAREA: %s" % active_task, 0, -1, 14, Color.WHITE)
 
 	# Barra de progreso
 	var bar_x = x + 10
@@ -132,7 +132,7 @@ func _draw_task_progress(vp: Rect2i) -> void:
 
 	# Porcentaje
 	draw_string(ThemeDB.fallback_font, Vector2(bar_x + bar_width / 2 - 15, bar_y + 2),
-		"%.0f%%" % task_progress, 0, -1, Color.WHITE)
+		"%.0f%%" % task_progress, 0, -1, 12, Color.WHITE)
 
 
 func _draw_debug_info(vp: Rect2i) -> void:
@@ -146,19 +146,19 @@ func _draw_debug_info(vp: Rect2i) -> void:
 
 	# Información
 	draw_string(ThemeDB.fallback_font, Vector2(x + 5, y + 5),
-		"FPS: %d" % fps, 0, -1, Color.GREEN)
+		"FPS: %d" % fps, 0, -1, 12, Color.GREEN)
 	draw_string(ThemeDB.fallback_font, Vector2(x + 5, y + 20),
 		"MEM: %.1f MB" % (OS.get_static_memory_usage() / 1024.0 / 1024.0),
-		0, -1, Color.GREEN)
+		0, -1, 12, Color.GREEN)
 	draw_string(ThemeDB.fallback_font, Vector2(x + 5, y + 35),
 		"DELTA: %.3f ms" % (get_process_delta_time() * 1000.0),
-		0, -1, Color.GREEN)
+		0, -1, 12, Color.GREEN)
 	draw_string(ThemeDB.fallback_font, Vector2(x + 5, y + 50),
 		"NODES: %d" % get_tree().get_node_count(),
-		0, -1, Color.GREEN)
+		0, -1, 12, Color.GREEN)
 	draw_string(ThemeDB.fallback_font, Vector2(x + 5, y + 65),
 		"DEBUG: ON",
-		0, -1, Color.YELLOW)
+		0, -1, 12, Color.YELLOW)
 
 
 func toggle_debug() -> void:

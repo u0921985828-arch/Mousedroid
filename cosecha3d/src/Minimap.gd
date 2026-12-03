@@ -22,12 +22,12 @@ func draw_minimap(canvas: CanvasItem, pos: Vector2, width: float, height: float,
 	# Brújula (norte arriba)
 	canvas.draw_line(center, center + Vector2(0, -15), Color.RED, 2.0)
 	canvas.draw_string(ThemeDB.fallback_font, center + Vector2(-8, -20), "N",
-		1, -1, Color.RED)
+		1, -1, 10, Color.RED)
 
 	# Coordenadas
 	canvas.draw_string(ThemeDB.fallback_font, pos + Vector2(5, height - 20),
 		"X: %.0f Z: %.0f" % [player_pos.x, player_pos.z],
-		0, -1, Color.WHITE)
+		0, -1, 10, Color.WHITE)
 
 
 func draw_field_map(canvas: CanvasItem, pos: Vector2, width: float, height: float,
@@ -54,4 +54,4 @@ func draw_field_map(canvas: CanvasItem, pos: Vector2, width: float, height: floa
 	# Texto de progreso
 	canvas.draw_string(ThemeDB.fallback_font, pos + Vector2(5, height + 5),
 		"PROGRESO: %d / %d" % [sectors_harvested, total_sectors],
-		0, -1, Color.WHITE)
+		0, -1, 12, Color.WHITE)

@@ -25,7 +25,7 @@ func draw_rpm_gauge(canvas: CanvasItem, pos: Vector2, radius: float, rpm: float,
 
 	# Texto
 	canvas.draw_string(ThemeDB.fallback_font, pos + Vector2(-30, radius - 15),
-		"%.0f RPM" % rpm, 1, -1, Color.WHITE)
+		"%.0f RPM" % rpm, 1, -1, 14, Color.WHITE)
 
 
 func draw_speedometer(canvas: CanvasItem, pos: Vector2, radius: float, speed: float, max_speed: float) -> void:
@@ -52,7 +52,7 @@ func draw_speedometer(canvas: CanvasItem, pos: Vector2, radius: float, speed: fl
 
 	# Texto
 	canvas.draw_string(ThemeDB.fallback_font, pos + Vector2(-25, radius - 12),
-		"%.0f km/h" % speed, 1, -1, Color.WHITE)
+		"%.0f km/h" % speed, 1, -1, 14, Color.WHITE)
 
 
 func draw_progress_bar(canvas: CanvasItem, pos: Vector2, width: float, height: float,
@@ -70,7 +70,7 @@ func draw_progress_bar(canvas: CanvasItem, pos: Vector2, width: float, height: f
 
 	# Texto
 	canvas.draw_string(ThemeDB.fallback_font, pos + Vector2(10, height / 2 - 7),
-		"%s: %.0f%%" % [label, value], 0, -1, Color.WHITE)
+		"%s: %.0f%%" % [label, value], 0, -1, 12, Color.WHITE)
 
 
 func draw_digital_display(canvas: CanvasItem, pos: Vector2, width: float, height: float,
@@ -83,4 +83,4 @@ func draw_digital_display(canvas: CanvasItem, pos: Vector2, width: float, height
 	# Texto
 	var display_text = "%s: %.1f" % [text, value] if value != 0.0 else text
 	canvas.draw_string(ThemeDB.fallback_font, pos + Vector2(width / 2 - 40, height / 2 - 7),
-		display_text, 1, -1, Color(0.4, 1.0, 0.4))
+		display_text, 1, -1, 14, Color(0.4, 1.0, 0.4))

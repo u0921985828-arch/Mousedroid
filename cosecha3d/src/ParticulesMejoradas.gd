@@ -131,7 +131,6 @@ func crear_efecto_explosion(pos: Vector3, radio: float = 5.0) -> Node3D:
 		var mat_onda = StandardMaterial3D.new()
 		mat_onda.albedo_color = Color(1.0, 0.5, 0.0)
 		mat_onda.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat_onda.alpha_scissor = BaseMaterial3D.ALPHA_SCISSOR
 		onda.material_override = mat_onda
 
 		root.add_child(onda)

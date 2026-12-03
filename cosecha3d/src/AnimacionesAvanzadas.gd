@@ -76,7 +76,6 @@ func desvanecimiento_entrada(node: Node3D, duracion: float = 1.0) -> void:
 
 	var material = StandardMaterial3D.new()
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.alpha_scissor = BaseMaterial3D.ALPHA_SCISSOR
 
 	if node is MeshInstance3D:
 		node.material_override = material

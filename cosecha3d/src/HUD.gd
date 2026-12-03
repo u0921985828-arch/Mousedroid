@@ -63,9 +63,9 @@ func _draw_normalidad(vp: Rect2i) -> void:
 
 	# Centro: estado máquina
 	draw_string(ThemeDB.fallback_font, Vector2(vp.size.x / 2 - 100, y_base - 30),
-		"TEMP: %.0f°C" % temperatura, 0, -1, Color.WHITE)
+		"TEMP: %.0f°C" % temperatura, 0, -1, 18, Color.WHITE)
 	draw_string(ThemeDB.fallback_font, Vector2(vp.size.x / 2 - 100, y_base),
-		"COMB: %.0f%%" % combustible, 0, -1, Color.WHITE)
+		"COMB: %.0f%%" % combustible, 0, -1, 18, Color.WHITE)
 
 	# Derecha: mini-mapa
 	minimap.draw_minimap(self, Vector2(vp.size.x - 200, vp.size.y - 120), 150, 100)
@@ -93,13 +93,13 @@ func _draw_cabina(vp: Rect2i) -> void:
 
 	# Estado inferior
 	draw_string(ThemeDB.fallback_font, Vector2(center.x - 180, center.y + 100),
-		"TEMPERATURA: %.0f°C" % temperatura, 0, -1, Color.WHITE)
+		"TEMPERATURA: %.0f°C" % temperatura, 0, -1, 20, Color.WHITE)
 	draw_string(ThemeDB.fallback_font, Vector2(center.x - 180, center.y + 130),
-		"COMBUSTIBLE: %.0f%%" % combustible, 0, -1, Color.WHITE)
+		"COMBUSTIBLE: %.0f%%" % combustible, 0, -1, 20, Color.WHITE)
 
 	var marcha_txt = ["RETRO", "NEUTRO", "ADELANTE"][marcha + 1] if marcha >= -1 and marcha <= 1 else "ERROR"
 	draw_string(ThemeDB.fallback_font, Vector2(center.x - 180, center.y + 160),
-		"MARCHA: %s" % marcha_txt, 0, -1,
+		"MARCHA: %s" % marcha_txt, 0, -1, 20,
 		Color.YELLOW if marcha == 0 else Color.WHITE)
 
 
@@ -107,4 +107,4 @@ func _draw_mapa(vp: Rect2i) -> void:
 	# Mapa completo
 	draw_rect(Rect2(0, 0, vp.size.x, vp.size.y), Color.BLACK)
 	draw_string(ThemeDB.fallback_font, Vector2(20, 20),
-		"MAPA COMPLETO", 0, -1, Color.WHITE)
+		"MAPA COMPLETO", 0, -1, 24, Color.WHITE)

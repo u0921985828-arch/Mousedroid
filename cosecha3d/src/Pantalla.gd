@@ -38,6 +38,7 @@ func _draw() -> void:
 		"RPM: %.0f" % rpm,
 		0,
 		-1,
+		16,
 		Color.WHITE
 	)
 
@@ -48,6 +49,7 @@ func _draw() -> void:
 		"V: %.1f km/h" % velocidad,
 		0,
 		-1,
+		16,
 		Color.WHITE
 	)
 
@@ -59,6 +61,7 @@ func _draw() -> void:
 		"M: %s" % marcha_str,
 		0,
 		-1,
+		16,
 		Color.WHITE
 	)
 
