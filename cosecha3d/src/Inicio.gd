@@ -394,7 +394,7 @@ func _on_nueva() -> void:
 		_iniciar()
 		return
 	_confirmar_t = 3.5
-	_btn_nueva.text = "¿BORRAR Y EMPEZAR? PULSA OTRA VEZ"
+	_btn_nueva.text = "¿SEGURO? PULSA OTRA VEZ"
 	_btn_nueva.icon = Icons.get_icon("equis", 26, Color.WHITE)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		_btn_nueva.add_theme_color_override(c, Color.WHITE)

@@ -344,3 +344,24 @@ APK: Cosecha3D-arquitectura.apk (59 MB).
 - Commit: 2fcf2b9 · "ESTADO: relieve a escala mundial sin seams".
 - **APK:** No compilable aquí (sin Android SDK); puede generarse con `git push` al
   workflow de GitHub Actions, que dispara en push a android/ o .github/workflows/.
+
+## Turno 3 dic · splash, título y carga (Inicio)
+
+Petición: «falta el splash, la pantalla de carga, la de título y el inicio del juego»,
+con la estética del juego. Antes el juego arrancaba directo en partida.
+
+- Nueva escena principal `scenes/Inicio.tscn` + `src/Inicio.gd`, todo por código y con
+  la paleta del HUD (plástico claro, naranja, iconos de `Icons`, sin emojis):
+  splash (marca + fundido, se salta tocando), título con campo de zanahorias animado
+  (cielo de `Sol`, nubes, lomas, surcos con matas que avanzan), Ajustes
+  (música, efectos, reducir movimiento, zurdos, daltonismo), JUGAR o
+  CONTINUAR / NUEVA PARTIDA (esta pide una segunda pulsación en 3,5 s) y carga con
+  barra real y consejos.
+- `Main` monta por fases y cede un fotograma entre una y otra solo si lo pide Inicio
+  (`desde_inicio`); mientras tanto `process_mode` deshabilitado y 3D apagado. Señales
+  `fase_lista` y `construido`. Sonda y `--shots` siguen de corrido, sin cambios.
+- `Quality.reiniciar_ventana()`: los fotogramas lentos de la carga no bajan el escalón.
+- `--probe`, `--shots` y `--directo` se saltan Inicio y abren Main.
+- Herramienta `tools/capturas_inicio.gd` (modos fresco, continuar, nueva).
+- Verificado (xvfb/llvmpipe, 1280×720 y 854×480): sin partida arranca con 100 monedas;
+  CONTINUAR recupera las 777 guardadas; NUEVA PARTIDA vuelve a 100. Sonda 170/0.
