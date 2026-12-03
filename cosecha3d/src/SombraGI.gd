@@ -24,7 +24,7 @@ func _setup_sun() -> void:
 	sun.shadow_blur = 2.0
 	sun.shadow_bias = 0.01
 	sun.shadow_normal_bias = 1.0
-	sun.energy_multiplier = 1.5
+	sun.energy = 1.5
 	add_child(sun)
 
 
@@ -80,7 +80,7 @@ func actualizar_luz_hora(hora: float) -> void:
 	var energia: float = Sol.energia(hora)
 
 	sun.light_color = color
-	sun.energy_multiplier = energia
+	sun.energy = energia
 
 
 func _process(_delta: float) -> void:
