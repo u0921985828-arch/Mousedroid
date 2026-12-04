@@ -489,6 +489,41 @@ func _progreso() -> void:
 
 # --------------------------------------------------------------------- granja ---
 
+## Una partida del campo de 9x9 se coloca en el de 15x15 pegada al patio, con
+## lo recogido en su sitio y lo nuevo en pie y cerrado.
+func _migracion() -> void:
+	var gv := 9
+	var por := Cfg.CROPS_PER_SECTOR
+	var st := PackedByteArray()
+	st.resize(gv * gv)
+	st[4] = 2                                   # el sector de partida, acabado
+	st[5] = 1
+	var mk := PackedByteArray()
+	mk.resize((gv * gv * por + 7) / 8)
+	mk.fill(0xFF)
+	for k in por:
+		var oid := 4 * por + k                  # sector 4 entero recogido
+		mk[oid >> 3] &= ~(1 << (oid & 7))
+	var r := Field.migrar_cuadricula(st, mk, gv)
+	_ok("migracion: el campo viejo se coloca en el nuevo", not r.is_empty())
+	if r.is_empty():
+		return
+	var ns: PackedByteArray = r["states"]
+	var nm: PackedByteArray = r["mask"]
+	var t4 := 0 * Cfg.GRID + 4 + (Cfg.GRID - gv) / 2
+	var vivas_t4 := 0
+	for k in por:
+		var nid := t4 * por + k
+		if (nm[nid >> 3] & (1 << (nid & 7))) != 0:
+			vivas_t4 += 1
+	_ok("migracion: cada sector cae en su sitio, pegado al sur", ns[t4] == 2 and ns[t4 + 1] == 1 and ns.size() == Cfg.SECTORS,
+		"sector %d" % t4)
+	_ok("migracion: lo recogido sigue recogido y lo nuevo en pie", vivas_t4 == 0 and (nm[0] & 1) == 1)
+	_ok("migracion: la X del mundo no cambia", is_equal_approx(Cfg.sector_center(t4).x, (4 - (gv - 1) * 0.5) * Cfg.SECTOR_SIZE))
+	_ok("migracion: Z se desplaza lo que el patio", is_equal_approx(float(r["dz"]), -(Cfg.GRID - gv) * Cfg.SECTOR_SIZE * 0.5))
+	_ok("migracion: una mascara de otro tamano no se acepta", Field.migrar_cuadricula(st, PackedByteArray(), gv).is_empty())
+
+
 ## Las maquinas son el siguiente escalon de las herramientas de mano: misma
 ## unidad, mismo orden. Compara la mejor herramienta, con su rama mas fuerte
 ## puesta, contra la primera maquina, y cada maquina contra la anterior.
@@ -548,6 +583,7 @@ func _granja() -> void:
 	_ok("el granero esta en el patio", Cfg.in_yard(m.deposit.global_position + Vector3(0, 0, -1)))
 
 	_escalera()
+	_migracion()
 
 	var farm: Node = m.farm
 	var money0: int = m.money
@@ -882,7 +918,10 @@ func _rendimiento() -> void:
 				_num("      %s/%s" % [orden[0], od[i]], "%d triangulos" % int(dentro[od[i]]))
 	_num("triangulos puestos", "%d" % vista)
 	_num("triangulos de la escena", "%d" % total)
-	_ok("rendimiento: menos de 700 000 triangulos puestos en Maxima", vista < 700000, "%d" % vista)
+	# 700 000 con el campo de 9x9 (680 651 medidos). Con el de 15x15 salen 714 497:
+	# el jugador cae en otro sitio de la rejilla de sectores y entran mas sectores
+	# en el radio de la malla buena. El presupuesto sube a 750 000.
+	_ok("rendimiento: menos de 750 000 triangulos puestos en Maxima", vista < 750000, "%d" % vista)
 	# La malla de lejos tiene que ser barata de verdad: si alguna vez se iguala
 	# a la buena, el descarte por nivel de detalle deja de servir para nada.
 	var t_cerca := _tris(Assets.carrot_mesh)
@@ -1144,7 +1183,8 @@ func _metas() -> void:
 	_ok("metas: la semana siguiente trae reto nuevo", Metas.preparar_semana(0, 78) and Metas.sem_prog == 0 and not Metas.sem_cobrada)
 	Metas.ultimo = 1000.0
 	_ok("metas: ausencia con tope de dos horas", Metas.ausencia(1000.0 + 600.0) == 600.0 and Metas.ausencia(1000.0 + 99999.0) == Metas.MAX_AUSENCIA)
-	_ok("doradas: hay unas pocas y siempre las mismas", m.field.dorada_ids.size() > 10 and m.field.dorada_ids.size() < 120)
+	_ok("doradas: hay unas pocas y siempre las mismas (entre 0,09 y 1,1 % del campo)",
+		m.field.dorada_ids.size() * 1100 > Cfg.CROPS_TOTAL and m.field.dorada_ids.size() * 95 < Cfg.CROPS_TOTAL, "%d" % m.field.dorada_ids.size())
 	var did: int = m.field.dorada_ids[0]
 	var avisos := [0]
 	var cbd := func(_p: Vector3) -> void: avisos[0] += 1

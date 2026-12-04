@@ -379,3 +379,15 @@ Pedido: coherencia entre el alcance de las herramientas de mano y el de las máq
 - Probe 179/0 (eran 170/0): +9 comprobaciones de escalera (ancho, ritmo, carga, precio, tope de 10 filas y de granero, y que cada herramienta de mano supera a la anterior).
 - Capturas: `SHOTS_MAQUINAS=1 godot ... -- --shots` (20–24). Revisadas: alas abiertas en el campo, plegadas en la cochera, pestaña Granja con las cifras nuevas.
 - Pendiente: las plantas de procesado (2–5/s) siguen muy por debajo del ritmo de entrega; no tocado, es otra escalera. Partidas guardadas con máquinas: conservan el índice, pero ahora esa máquina es la nueva.
+
+## Turno 4 dic (2) · campo ampliado de 9x9 a 15x15
+Pedido: que no se acabe el juego en un día; ampliar la zona de cosecha.
+- Motivo medido: con las máquinas nuevas (31–54 piezas/s cada una) el campo de 11 340 cultivos se vaciaba en minutos. Además lo que paga un campo entero (~32 000) no llegaba a los 80 500 de las cuatro máquinas.
+- `Cfg.GRID` 9 → 15: 225 sectores, 31 500 cultivos (2,8 veces). Nombres de sector extendidos a 15 filas y 15 columnas. El patio se desplaza solo (`PATIO_DZ`).
+- «Nueva cosecha» (`Metas.PRESTIGIO_BASE`) 8 000 → 22 000: sigue siendo el 70 % del campo; con 8 000 se podía reiniciar a un cuarto.
+- Guardado v34: la máscara de cultivos va comprimida (DEFLATE). Sin eso el guardado pasaba de 2 KB (4 309 B); ahora 472 B.
+- Migración: una partida de 9x9 (o de 6x6, que empieza de cero) se coloca pegada al patio y centrada de este a oeste (`Field.migrar_cuadricula`). La X del mundo no cambia; Z se desplaza -60 m, igual que el patio. Lo recogido sigue recogido; lo nuevo queda en pie y cerrado.
+- Probe 185/0 (+6 de migración y doradas relativas al tamaño). Límite de triángulos 700 000 → 750 000: con 15x15 salen 714 561 (eran 680 651); es porque el jugador cae en otro sitio de la rejilla y entran más sectores en el radio de la malla buena, no porque se dibuje más lejos.
+- Medido: fase de carga «campo» 77 ms (antes 25); 225 sectores dibujados, solo 21 a la vez. Memoria de vídeo 266 MB (antes 259).
+- Capturas `SHOTS_CAMPO=1` (30–34): valla, patio, relieve y bruma siguen cuadrando; las lomas no invaden el campo.
+- Pendiente: no probado en el móvil (fps reales, tiempo de carga). Distancia: de borde a borde son 300 m, unos 40 s corriendo.

@@ -14,7 +14,7 @@ extends Node
 
 const PATH := "user://cosecha.sav"
 const MAGIC := 0x43335644           ## "C3VD"
-const VERSION := 33
+const VERSION := 34
 
 signal saved()
 signal loaded()
@@ -50,9 +50,13 @@ func save(st: Dictionary) -> bool:
 	f.store_16(states.size())
 	f.store_buffer(states)
 
+	# v34: la mascara va comprimida. Con 31 500 cultivos son 3,9 KB crudos y casi
+	# todo unos o ceros seguidos: ocupa unos pocos cientos de bytes.
 	var mask: PackedByteArray = st["mask"]
+	var zmask := mask.compress(FileAccess.COMPRESSION_DEFLATE)
 	f.store_32(mask.size())
-	f.store_buffer(mask)
+	f.store_32(zmask.size())
+	f.store_buffer(zmask)
 
 	var seeds: PackedByteArray = st.get("seeds", PackedByteArray())
 	f.store_32(seeds.size())
@@ -99,7 +103,11 @@ func load_state() -> Dictionary:
 	var ns := f.get_16()
 	st["states"] = f.get_buffer(ns)
 	var nm := f.get_32()
-	st["mask"] = f.get_buffer(nm)
+	if ver >= 34:
+		var nz := f.get_32()
+		st["mask"] = f.get_buffer(nz).decompress(nm, FileAccess.COMPRESSION_DEFLATE)
+	else:
+		st["mask"] = f.get_buffer(nm)
 	if ver >= 31:
 		var nse := f.get_32()
 		st["seeds"] = f.get_buffer(nse)

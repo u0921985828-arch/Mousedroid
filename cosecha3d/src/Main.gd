@@ -1090,10 +1090,23 @@ func _load() -> void:
 	delivered = st["delivered"]
 	played = st["played"]
 	var states: PackedByteArray = st["states"]
+	var mask: PackedByteArray = st["mask"]
+	var pos: Vector3 = st["pos"]
+	# Partida de un campo mas pequeno (9x9): se coloca en el nuevo, pegada al patio.
+	for gv in [9, 6]:
+		if states.size() == gv * gv and gv != Cfg.GRID:
+			var mig := Field.migrar_cuadricula(states, mask, gv)
+			if mig.is_empty():
+				_new_game()
+				return
+			states = mig["states"]
+			mask = mig["mask"]
+			pos.z += float(mig["dz"])
+			break
 	for s in mini(states.size(), Cfg.SECTORS):
 		field.sector_state[s] = states[s]
-	field.apply_mask(st["mask"])
-	player.position = st["pos"]
+	field.apply_mask(mask)
+	player.position = pos
 	player.rotation.y = st["yaw"]
 	player._yaw = st["yaw"]
 	player.set_tool(st["tool"], false)

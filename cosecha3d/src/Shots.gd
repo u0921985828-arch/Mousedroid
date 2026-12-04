@@ -76,6 +76,10 @@ func _go() -> void:
 		await _nuevas(c)
 		m.get_tree().quit()
 		return
+	if OS.has_environment("SHOTS_CAMPO"):
+		await _campo()
+		m.get_tree().quit()
+		return
 	if OS.has_environment("SHOTS_MAQUINAS"):
 		await _maquinas(c)
 		m.get_tree().quit()
@@ -382,6 +386,27 @@ func _mano_aparte() -> void:
 		sv.get_texture().get_image().save_png("%s/47-mano-%s.png" % [dir_out, v[0]])
 		print("  [captura] 47-mano-%s" % v[0])
 		sv.queue_free()
+
+
+## El campo entero visto desde arriba y desde sus bordes: que la valla, el
+## patio y el relieve sigan cuadrando con el tamano nuevo. SHOTS_CAMPO=1.
+func _campo() -> void:
+	var half := Cfg.FIELD_SIZE * 0.5
+	_aim(Vector3(0, 0, 0), 0.0, -1.5)
+	m.player.position.y = 330.0
+	await _shot("30-campo-desde-arriba", 8)
+	_aim(Vector3(0, 0, -half - 60.0), 0.0, -0.9)
+	m.player.position.y = 170.0
+	await _shot("31-patio-y-campo", 8)
+	_aim(Vector3(-half + 4.0, 0, half - 4.0), PI * 0.5 + 0.2, -0.05)
+	m.player.position.y = 2.0
+	await _shot("32-esquina-noroeste", 6)
+	_aim(Vector3(half - 4.0, 0, half - 4.0), -PI * 0.5 - 0.3, -0.05)
+	m.player.position.y = 2.0
+	await _shot("33-esquina-noreste", 6)
+	_aim(Vector3(0, 0, -half + 6.0), 0.0, -0.1)
+	m.player.position.y = 2.0
+	await _shot("34-borde-sur-hacia-el-campo", 6)
 
 
 ## Las cuatro maquinas en fila, para ver la escalera: plegadas en la cochera y

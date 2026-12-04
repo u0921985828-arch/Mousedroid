@@ -7,7 +7,7 @@ const SolScript := preload("res://src/Sol.gd")
 ## volver a medir el tiempo de sector.
 
 # --- Campo ------------------------------------------------------------------
-const GRID := 9                       ## sectores por lado -> 81 sectores
+const GRID := 15                      ## sectores por lado -> 225 sectores. Era 9: con las maquinas nuevas el campo de 81 se acababa en minutos.
 const SECTORS := GRID * GRID
 ## Posicion del sol: unica fuente. Luz, sombras y el disco del cielo salen de aqui,
 ## asi que cada sombra cae en la direccion opuesta al sol.
@@ -238,10 +238,11 @@ static func suelo_en(p: Vector3) -> int:
 
 
 # --- Nombres de sector ------------------------------------------------------
-## Una entrada por fila y por columna de GRID (9): con seis se salia de rango
+## Una entrada por fila y por columna de GRID (15): con seis se salia de rango
 ## en cuanto el campo paso de 6 a 9 sectores por lado.
-const ROW_NAMES := ["Norte", "Alto", "Medio", "Bajo", "Centro", "Vega", "Sur", "Linde", "Raya"]
-const COL_NAMES := ["A", "B", "C", "D", "E", "F", "G", "H", "I"]
+const ROW_NAMES := ["Norte", "Alto", "Medio", "Bajo", "Centro", "Vega", "Sur", "Linde", "Raya",
+	"Loma", "Umbria", "Solana", "Cañada", "Ribera", "Cabo"]
+const COL_NAMES := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O"]
 
 
 func sector_name(s: int) -> String:

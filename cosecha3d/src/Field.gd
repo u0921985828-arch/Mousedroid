@@ -638,6 +638,35 @@ func alive_mask() -> PackedByteArray:
 	return out
 
 
+## Una partida guardada con un campo mas pequeno (gv sectores por lado) se
+## coloca en el campo nuevo: pegada al borde sur, que es donde esta el patio, y
+## centrada de este a oeste. Asi las coordenadas del mundo en X no cambian y en
+## Z se desplazan lo mismo que el patio. Lo que no existia queda en pie y
+## cerrado. Devuelve { states, mask, dz } o {} si la mascara no es de 140 por
+## sector (partidas de antes de los 14 por surco: se empieza de cero).
+static func migrar_cuadricula(states: PackedByteArray, mask: PackedByteArray, gv: int) -> Dictionary:
+	var por := Cfg.CROPS_PER_SECTOR
+	if gv >= Cfg.GRID or mask.size() != (gv * gv * por + 7) / 8:
+		return {}
+	var ns := PackedByteArray()
+	ns.resize(Cfg.SECTORS)
+	ns.fill(0)
+	var nm := PackedByteArray()
+	nm.resize((Cfg.CROPS_TOTAL + 7) / 8)
+	nm.fill(0xFF)
+	var dx := (Cfg.GRID - gv) / 2
+	for s in gv * gv:
+		var t := (s / gv) * Cfg.GRID + (s % gv) + dx
+		if s < states.size():
+			ns[t] = states[s]
+		for k in por:
+			var oid := s * por + k
+			if (mask[oid >> 3] & (1 << (oid & 7))) == 0:
+				var nid := t * por + k
+				nm[nid >> 3] &= ~(1 << (nid & 7))
+	return { "states": ns, "mask": nm, "dz": -(Cfg.GRID - gv) * Cfg.SECTOR_SIZE * 0.5 }
+
+
 func apply_mask(mask: PackedByteArray) -> void:
 	# Partida de antes de los 14 por surco (100 por sector): se conserva lo
 	# recogido de cada sector en proporcion, en vez de replantarlo todo
