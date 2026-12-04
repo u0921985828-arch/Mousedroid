@@ -12,9 +12,13 @@ const Build := preload("res://src/Build.gd")
 signal delivered(n: int)
 
 ## Pies del conductor en el marco de la maquina: sobre el suelo de su cabina.
-## 0 arrancadora (detras del manillar), 1 y 2 en cabina, 3 sobre el lomo.
-const ASIENTOS := [Vector3(0.0, 0.0, 2.55), Vector3(0.0, 1.46, -0.5), Vector3(0.0, 2.12, -1.6), Vector3(0.0, 2.45, 0.6)]
-const CAMARAS := [Vector3(0.7, 0.5, 3.6), Vector3(1.0, 1.5, 5.8), Vector3(1.2, 1.9, 7.4), Vector3(1.2, 2.0, 8.0)]
+## 0 y 1 en cabina, 2 y 3 sobre el lomo (las autonomas no tienen cabina).
+const ASIENTOS := [Vector3(0.0, 1.46, -0.5), Vector3(0.0, 2.12, -1.6), Vector3(0.0, 2.45, 0.6), Vector3(0.0, 2.45, 0.6)]
+const CAMARAS := [Vector3(1.0, 2.2, 8.5), Vector3(1.2, 2.6, 9.5), Vector3(1.3, 2.8, 10.5), Vector3(1.4, 3.2, 11.5)]
+## Las alas del cabezal se pliegan hacia arriba para pasar por la portera (7,2 m
+## de luz) y se abren al entrar en el campo. Angulo de plegado y tiempo (s).
+const PLIEGUE_ANGULO := 1.75
+const PLIEGUE_TIEMPO := 1.1
 var tier := 0
 var field: Field
 var deposit: Deposit
@@ -43,6 +47,8 @@ var _t := 0.0
 var conductor: Node3D              ## el jugador, si va al volante
 var _mando := Vector2.ZERO         ## x: derecha, y: adelante (-1..1)
 var _cosechando := false
+var _alas: Array[Dictionary] = []   ## { piv: Node3D, lado: float, rod: Array }
+var _pliegue := 1.0                 ## 1 plegado (patio y portera), 0 abierto
 
 
 func spec() -> Dictionary:
@@ -59,20 +65,26 @@ func tolva() -> int:
 
 func _ready() -> void:
 	match tier:
-		0: _modelo_arrancadora()
-		1: _modelo_arrastrada()
-		2: _modelo_autopropulsada()
-		_: _modelo_autonoma()
+		0: _modelo_arrastrada()
+		1: _modelo_autopropulsada()
+		2: _modelo_autonoma(false)
+		_: _modelo_autonoma(true)
 	_build_polvo()
-	# Chasis en una malla por material; ruedas y rodillos giran: aparte.
+	# Chasis en una malla por material; ruedas, rodillos y alas se mueven: aparte.
 	var mov: Array = []
 	mov.append_array(_ruedas)
 	mov.append_array(_rodillos)
+	for a in _alas:
+		mov.append(a["piv"])
 	Build.fusionar($Chasis as Node3D, mov)
 	for r in _ruedas:
 		Build.fusionar(r)
+	# Cada ala, en una malla por material; sus rodillos siguen girando sueltos.
+	for a in _alas:
+		Build.fusionar(a["piv"] as Node3D, a["rod"])
 	position = parking
 	rotation.y = _yaw
+	_aplicar_pliegue()
 
 
 # ------------------------------------------------------------ cerebro ---
@@ -200,7 +212,9 @@ func _planear_pasada() -> bool:
 	var n_pasadas := int(ceil(float(Field.FILAS) / filas()))
 	var origin := Cfg.sector_center(sector) - Vector3(Cfg.SECTOR_SIZE, 0, Cfg.SECTOR_SIZE) * 0.5
 	while _pasada < n_pasadas:
-		var f0 := _pasada * filas()
+		# La ultima pasada se corre hacia dentro: el cabezal entero queda sobre el
+		# sector en vez de colgar sobre el vecino. Repasa surcos ya limpios.
+		var f0 := mini(_pasada * filas(), maxi(Field.FILAS - filas(), 0))
 		var f1 := mini(f0 + filas(), Field.FILAS) - 1
 		var z0 := origin.z + Field.fila_z(f0) - 0.45
 		var z1 := origin.z + Field.fila_z(f1) + 0.45
@@ -253,7 +267,7 @@ func asiento() -> Vector3:
 ## Altura de los ojos sobre el suelo del asiento: sentado en la cabina (de pie
 ## en la arrancadora y en el techo de la autonoma).
 func ojo() -> float:
-	return [1.62, 1.0, 1.0, 1.62][clampi(tier, 0, 3)]
+	return [1.0, 1.0, 1.62, 1.62][clampi(tier, 0, 3)]
 
 
 ## Camara exterior (derecha, arriba, atras) segun lo grande que es la maquina.
@@ -299,7 +313,8 @@ func _bloqueado(p: Vector3) -> bool:
 func _manual(dt: float) -> void:
 	_polvo.emitting = false
 	var avance := clampf(_mando.y, -1.0, 1.0)
-	var vmax := float(spec()["vel"]) * 2.4
+	# Al volante rinde algo mas que sola, pero sin pasar de lo que se puede llevar.
+	var vmax := minf(float(spec()["vel"]) * 1.5, 8.5)
 	var paso := avance * (vmax if avance > 0.0 else vmax * 0.5) * dt
 	# Gira solo si se mueve; en marcha atras el volante se invierte.
 	if absf(avance) > 0.05:
@@ -383,8 +398,11 @@ func _seguir(dt: float, cosechando: bool) -> bool:
 		return _ruta.is_empty()
 	var dif := _girar_hacia(meta, dt)
 	var vel := float(spec()["vel"]) * (1.0 if cosechando else 1.7)
-	# En los giros cerradas frena: una cosechadora no derrapa.
-	vel *= clampf(cos(dif), 0.18, 1.0)
+	# En los giros cerrados frena hasta casi parar y gira sobre si misma. Con un
+	# suelo de velocidad (era 0,18) la maquina rodeaba el punto en un circulo mas
+	# ancho que el margen de llegada y no llegaba nunca: se vio con las nuevas,
+	# que van el doble de rapido.
+	vel *= clampf(cos(dif), 0.0, 1.0)
 	var paso := minf(vel * dt, d)
 	var fwd := Vector3(-sin(_yaw), 0, -cos(_yaw))
 	position += fwd * paso
@@ -412,12 +430,23 @@ func _animar(dt: float) -> void:
 	var activo := estado == "cosecha" or (estado == "manual" and _cosechando)
 	for r in _rodillos:
 		r.rotation.x += dt * (9.0 if activo else 1.5)
+	# Las alas se pliegan junto a la portera y se abren ya dentro del campo.
+	var objetivo := 1.0 if position.z < _valla() + 7.0 else 0.0
+	if _pliegue != objetivo:
+		_pliegue = move_toward(_pliegue, objetivo, dt / PLIEGUE_TIEMPO)
+		_aplicar_pliegue()
 	if _baliza != null:
 		var on := trabajando and fmod(_t, 0.9) < 0.45
 		_baliza.emission_energy_multiplier = 4.0 if on else 0.3
 	# Traqueteo del motor: un milimetro arriba y abajo.
 	if has_node("Chasis"):
 		($Chasis as Node3D).position.y = sin(_t * 31.0) * 0.006 * (1.0 if trabajando else 0.3)
+
+
+func _aplicar_pliegue() -> void:
+	var k := smoothstep(0.0, 1.0, _pliegue)
+	for a in _alas:
+		(a["piv"] as Node3D).rotation.z = float(a["lado"]) * PLIEGUE_ANGULO * k
 
 
 func _llenar_tolva() -> void:
@@ -433,7 +462,7 @@ func _build_polvo() -> void:
 	_polvo.emitting = false
 	_polvo.position = Vector3(0, 0.3, 1.2)
 	_polvo.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_polvo.emission_box_extents = Vector3(0.6 + filas() * 0.6, 0.1, 0.3)
+	_polvo.emission_box_extents = Vector3(minf(filas() * 0.9, 4.0), 0.1, 0.3)   # el tramo central; las alas van plegadas en el patio
 	_polvo.direction = Vector3(0, 1, 0.6)
 	_polvo.spread = 35.0
 	_polvo.initial_velocity_min = 0.4
@@ -561,23 +590,34 @@ func _baliza_en(c: Node3D, pos: Vector3) -> void:
 	c.add_child(Build.mi(Build.tubo(0.11, 0.05, 10), Assets.steel_dark_mat, pos - Vector3(0, 0.1, 0)))
 
 
-func _modelo_arrancadora() -> void:
-	var c := _chasis()
-	_cabezal = 1.7
-	c.add_child(Build.mi(Build.caja(Vector3(1.1, 0.18, 2.6)), Assets.steel_dark_mat, Vector3(0, 0.55, 0.2)))
-	c.add_child(Build.mi(Build.caja_bisel(Vector3(0.9, 0.62, 0.9), 0.12), Assets.plastic_light_mat, Vector3(0, 0.95, 0.9)))
-	c.add_child(Build.mi(Build.caja_bisel(Vector3(0.95, 0.1, 0.95), 0.04), Assets.plastic_mat, Vector3(0, 1.3, 0.9)))
-	c.add_child(Build.mi(Build.tubo(0.04, 0.5, 6), Assets.steel_dark_mat, Vector3(0.3, 1.5, 1.1)))
-	for sx in [-1.0, 1.0]:
-		_rueda(c, Vector3(sx * 0.62, 0.36, 1.05), 0.36, 0.22, 10)
-		_rueda(c, Vector3(sx * 0.62, 0.3, -0.45), 0.3, 0.2, 10)
-	_cabezal_modelo(c, -1.25, 1, 0.95)
-	_tolva(c, Vector3(0, 1.0, -0.05), Vector3(0.95, 0.55, 0.9), 18)
-	# Manillar del operario de a pie.
-	for sx in [-1.0, 1.0]:
-		c.add_child(Build.mi(Build.caja(Vector3(0.05, 0.05, 1.0)), Assets.steel_dark_mat, Vector3(sx * 0.32, 1.1, 1.75), Vector3(0.6, 0, 0)))
-	c.add_child(Build.mi(Build.tubo(0.035, 0.75, 6), Assets.plastic_light_mat, Vector3(0, 1.38, 2.15), Vector3(0, 0, PI * 0.5)))
-	_baliza_en(c, Vector3(0, 1.45, 0.65))
+## Cabezal de `n` surcos en tres piezas: un tramo central que cabe por la
+## portera y dos alas que se pliegan. Cada ala lleva su rueda de apoyo en la
+## punta, como las sembradoras anchas de verdad.
+func _cabezal_ancho(c: Node3D, z: float, n: int, alto: float) -> void:
+	var centro := 3 if n % 2 == 1 else 4
+	_cabezal_modelo(c, z, centro, alto)
+	var w := (n - centro) / 2
+	for lado in [-1.0, 1.0]:
+		_ala(c, lado, centro, w, z, alto)
+
+
+func _ala(c: Node3D, lado: float, centro: int, w: int, z: float, alto: float) -> void:
+	var piv := Node3D.new()
+	piv.position = Vector3(lado * centro * Cfg.PASO_SURCO * 0.5, 0, 0)
+	c.add_child(piv)
+	var cont := Node3D.new()
+	cont.position = Vector3(lado * w * Cfg.PASO_SURCO * 0.5, 0, 0)
+	piv.add_child(cont)
+	var antes := _rodillos.size()
+	_cabezal_modelo(cont, z, w, alto)
+	var rod: Array = _rodillos.slice(antes)
+	# Larguero que une el ala al tramo central y rueda de apoyo en la punta.
+	var largo := w * Cfg.PASO_SURCO
+	piv.add_child(Build.mi(Build.caja(Vector3(largo, 0.12, 0.14)), Assets.steel_dark_mat, Vector3(lado * largo * 0.5, alto * 1.0, z + 1.05)))
+	var punta := lado * (largo - 0.15)
+	piv.add_child(Build.mi(Build.caja(Vector3(0.08, alto * 0.9, 0.08)), Assets.steel_dark_mat, Vector3(punta, alto * 0.5, z + 1.05)))
+	piv.add_child(Build.mi(Build.tubo(0.26, 0.18, 10), Assets.rubber_mat, Vector3(punta, 0.26, z + 1.05), Vector3(0, 0, PI * 0.5)))
+	_alas.append({ "piv": piv, "lado": lado, "rod": rod })
 
 
 func _modelo_arrastrada() -> void:
@@ -597,8 +637,8 @@ func _modelo_arrastrada() -> void:
 	# Lanza de enganche y remolque cosechador.
 	c.add_child(Build.mi(Build.caja(Vector3(0.14, 0.14, 1.6)), Assets.steel_dark_mat, Vector3(0, 0.75, 0.55)))
 	c.add_child(Build.mi(Build.caja(Vector3(2.4, 0.2, 3.4)), Assets.steel_dark_mat, Vector3(0, 0.8, 2.9)))
-	_cabezal_modelo(c, 1.6, 2, 1.0)
-	_tolva(c, Vector3(0, 1.65, 3.3), Vector3(2.2, 1.1, 2.0), 40)
+	_cabezal_ancho(c, 1.6, filas(), 1.0)
+	_tolva(c, Vector3(0, 1.65, 3.3), Vector3(2.2, 1.1, 2.0), 50)
 	for sx in [-1.0, 1.0]:
 		_rueda(c, Vector3(sx * 1.35, 0.55, 3.6), 0.55, 0.36, 14)
 	# Elevador de cinta del cabezal a la tolva.
@@ -619,14 +659,16 @@ func _modelo_autopropulsada() -> void:
 	for sx in [-1.0, 1.0]:
 		_rueda(c, Vector3(sx * 1.45, 0.95, -1.4), 0.95, 0.6, 20)
 		_rueda(c, Vector3(sx * 1.35, 0.7, 2.6), 0.7, 0.5, 16)
-	_cabezal_modelo(c, -3.0, 3, 1.1)
-	_tolva(c, Vector3(0, 2.1, 0.55), Vector3(2.5, 1.4, 2.6), 60)
+	_cabezal_ancho(c, -3.0, filas(), 1.1)
+	_tolva(c, Vector3(0, 2.1, 0.55), Vector3(2.5, 1.4, 2.6), 70)
 	c.add_child(Build.mi(Build.caja(Vector3(0.6, 0.1, 2.4)), Assets.rubber_mat, Vector3(0, 1.6, -1.95), Vector3(0.5, 0, 0)))
 	c.add_child(Build.mi(Build.tubo(0.08, 1.0, 8), Assets.steel_dark_mat, Vector3(0.9, 3.0, 2.2)))
 	_baliza_en(c, Vector3(0, 3.6, -1.6))
 
 
-func _modelo_autonoma() -> void:
+## La autonoma y su version XL comparten cuerpo; la XL lleva tolva doble, mastil
+## alto y la franja de luz en cian para que se distingan de lejos.
+func _modelo_autonoma(xl: bool) -> void:
 	var c := _chasis()
 	_cabezal = 3.9
 	# Sin cabina: un cuerpo redondeado, orugas y un mastil de sensores.
@@ -648,17 +690,23 @@ func _modelo_autonoma() -> void:
 	c.add_child(Build.mi(morro, Assets.plastic_mat, Vector3(0, 2.0, -2.5), Vector3(-PI * 0.5, 0, 0)))
 	# Franja de luz naranja: la "cara" del autonomo.
 	var franja := StandardMaterial3D.new()
-	franja.albedo_color = Color(1.0, 0.55, 0.15)
+	franja.albedo_color = Color(0.30, 0.80, 1.0) if xl else Color(1.0, 0.55, 0.15)
 	franja.emission_enabled = true
-	franja.emission = Color(1.0, 0.45, 0.08)
+	franja.emission = Color(0.12, 0.62, 1.0) if xl else Color(1.0, 0.45, 0.08)
 	franja.emission_energy_multiplier = 2.2
 	c.add_child(Build.mi(Build.caja(Vector3(2.0, 0.12, 0.04)), franja, Vector3(0, 1.8, -2.12)))
-	_cabezal_modelo(c, -3.5, 4, 1.15)
-	_tolva(c, Vector3(0, 3.05, 1.1), Vector3(2.5, 1.3, 3.4), 80)
+	_cabezal_ancho(c, -3.5, filas(), 1.15)
+	if xl:
+		# Tolva doble: una segunda caja sobre la primera, con su borde naranja.
+		_tolva(c, Vector3(0, 3.05, 1.1), Vector3(2.5, 2.2, 3.4), 110)
+		c.add_child(Build.mi(Build.caja_bisel(Vector3(2.7, 0.14, 3.6), 0.05), Assets.plastic_light_mat, Vector3(0, 4.2, 1.1)))
+	else:
+		_tolva(c, Vector3(0, 3.05, 1.1), Vector3(2.5, 1.3, 3.4), 90)
 	# Elevador del cabezal a la tolva: cinta en su canal, por encima del morro.
 	c.add_child(Build.mi(Build.caja(Vector3(0.7, 0.1, 3.4)), Assets.rubber_mat, Vector3(0, 2.55, -2.2), Vector3(0.62, 0, 0)))
 	for sx in [-1.0, 1.0]:
 		c.add_child(Build.mi(Build.caja(Vector3(0.06, 0.3, 3.4)), Assets.plastic_light_mat, Vector3(sx * 0.38, 2.62, -2.2), Vector3(0.62, 0, 0)))
-	c.add_child(Build.mi(Build.tubo(0.05, 1.4, 6), Assets.steel_dark_mat, Vector3(0.8, 3.1, -1.6)))
-	c.add_child(Build.mi(Build.caja(Vector3(0.5, 0.16, 0.3)), Assets.steel_dark_mat, Vector3(0.8, 3.85, -1.6)))
-	_baliza_en(c, Vector3(0.8, 4.05, -1.6))
+	var mastil := 2.6 if xl else 1.4
+	c.add_child(Build.mi(Build.tubo(0.05, mastil, 6), Assets.steel_dark_mat, Vector3(0.8, 2.4 + mastil * 0.5, -1.6)))
+	c.add_child(Build.mi(Build.caja(Vector3(0.5, 0.16, 0.3)), Assets.steel_dark_mat, Vector3(0.8, 2.45 + mastil, -1.6)))
+	_baliza_en(c, Vector3(0.8, 2.65 + mastil, -1.6))

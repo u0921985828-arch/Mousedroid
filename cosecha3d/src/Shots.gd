@@ -76,6 +76,10 @@ func _go() -> void:
 		await _nuevas(c)
 		m.get_tree().quit()
 		return
+	if OS.has_environment("SHOTS_MAQUINAS"):
+		await _maquinas(c)
+		m.get_tree().quit()
+		return
 
 	# 1. Lo primero que ve el jugador: sector asignado, marco ambar, campo.
 	_aim(c + Vector3(0, 0, Cfg.SECTOR_SIZE * 0.42), PI, -0.16)
@@ -378,6 +382,41 @@ func _mano_aparte() -> void:
 		sv.get_texture().get_image().save_png("%s/47-mano-%s.png" % [dir_out, v[0]])
 		print("  [captura] 47-mano-%s" % v[0])
 		sv.queue_free()
+
+
+## Las cuatro maquinas en fila, para ver la escalera: plegadas en la cochera y
+## abiertas en el campo, mirando de frente al cabezal. SHOTS_MAQUINAS=1.
+func _maquinas(c: Vector3) -> void:
+	m.money = 99999
+	for i in Cfg.MAQUINAS.size():
+		m._do_machine(i)
+	# Sin tick: se quedan donde se las pone.
+	_aim(Vector3(14.0, 0, -72.0 + Cfg.PATIO_DZ + 30.0), 0.0, -0.1)
+	m.player.position.y = 3.0
+	await _shot("20-cochera-plegadas", 6)
+	for i in Cfg.MAQUINAS.size():
+		var mq: Node3D = m.farm.maquinas[i]
+		mq.position = Vector3(c.x - 14.0, 0, c.z - 36.0 + i * 24.0)
+		mq._yaw = -PI * 0.5
+		mq.rotation.y = mq._yaw
+		mq._pliegue = 0.0
+		mq._aplicar_pliegue()
+	_aim(Vector3(c.x + 30.0, 0, c.z + 0.0), PI * 0.5, -0.1)
+	m.player.position.y = 6.0
+	await _shot("21-escalera-abiertas", 6)
+	m.player.set_tool(5, false)
+	m._rebuild_cone()
+	_aim(Vector3(c.x + 14.0, 0, c.z + 62.0), PI * 0.5 + 0.8, -0.12)
+	m.player.position.y = 5.0
+	await _shot("22-escalera-lateral", 6)
+	m.farm.changed.emit()
+	m._refresh_farm()
+	m.hud.open_farm(m.money)
+	m._refresh_farm()
+	await _shot("23-taller-granja", 6)
+	m.hud.set_shop(true, m.money, 5)
+	m.hud._open_tab(0)
+	await _shot("24-taller-herramientas", 6)
 
 
 func _nuevas(c: Vector3) -> void:

@@ -152,7 +152,7 @@ const DUMP_RADIUS := 6.0              ## distancia a la que se vacia en el grane
 const PORT_Z := 40.0                   ## portillo de la valla oeste: la salida al monte
 const PORT_HALF := 2.6
 const GATE_X := -10.0                  ## eje de la portera
-const GATE_HALF := 4.6                 ## media luz: pasa la cosechadora de 4 filas
+const GATE_HALF := 4.6                 ## media luz: pasa el tramo central del cabezal (7,2 m); las alas se pliegan
 const YARD_X0 := -52.0
 const YARD_X1 := 34.0
 ## El patio sigue pegado a la valla: se desplaza lo que el campo crece sobre 6x6.
@@ -164,12 +164,44 @@ const ALMACEN := 1200                  ## zanahorias que caben en el granero
 ## Maquinas de recoleccion. Se compran en orden, una de cada. Trabajan solas:
 ## eligen un sector asignado, lo recorren surco a surco y descargan en el
 ## granero. filas = surcos que cubre de una pasada; vel en m/s; tolva = carga.
+##
+## Son el SIGUIENTE ESCALON de las herramientas de mano, no una escalera aparte:
+## la primera ya supera a la ultima herramienta (Recolector LSD-9) en ancho de
+## barrido, ritmo y carga, incluso con su rama de mejora puesta, y cada una
+## supera a la anterior en las tres cosas y en precio. Cuatro numeros en la
+## misma unidad: ancho (m), ritmo (piezas/s), carga/tolva (piezas) y coste.
+## La Probe lo comprueba: no se retoca una tabla sin pasar por ahi.
+## Con 10 surcos por sector, 10 filas es el tope: la ultima limpia un sector
+## entero de una pasada.
 const MAQUINAS := [
-	{ "name": "Arrancadora de una fila", "cost": 900,   "filas": 1, "vel": 1.5, "tolva": 60 },
-	{ "name": "Cosechadora arrastrada",  "cost": 2600,  "filas": 2, "vel": 2.0, "tolva": 180 },
-	{ "name": "Autopropulsada 3 filas",  "cost": 6500,  "filas": 3, "vel": 2.6, "tolva": 480 },
-	{ "name": "Cosechadora autonoma",    "cost": 14000, "filas": 4, "vel": 3.3, "tolva": 1200 },
+	{ "name": "Cosechadora de 7 filas",   "cost": 6500,  "filas": 7,  "vel": 5.0, "tolva": 600 },
+	{ "name": "Autopropulsada de 8 filas", "cost": 12000, "filas": 8,  "vel": 5.3, "tolva": 800 },
+	{ "name": "Autonoma de 9 filas",      "cost": 22000, "filas": 9,  "vel": 5.6, "tolva": 1000 },
+	{ "name": "Autonoma XL de 10 filas",  "cost": 40000, "filas": 10, "vel": 6.0, "tolva": 1200 },
 ]
+## Separacion entre surcos (m): (SECTOR_SIZE - 2 * Field.MARGEN) / (Field.FILAS - 1).
+## La Probe comprueba que sigue siendo la de Field.
+const PASO_SURCO := 1.8
+## Piezas por metro de surco que recoge un cabezal al pasar (14 por 16,2 m).
+const PIEZAS_POR_M := 0.9
+
+
+## Ancho de barrido de una herramienta de mano a su alcance maximo: el cono
+## abierto `cone` grados a cada lado. Es lo que se compara con una maquina.
+static func tool_ancho(i: int) -> float:
+	var t: Dictionary = TOOLS[i]
+	return 2.0 * float(t["range"]) * sin(deg_to_rad(float(t["cone"])))
+
+
+## Ancho del cabezal de una maquina (m).
+static func maq_ancho(i: int) -> float:
+	return float(MAQUINAS[i]["filas"]) * PASO_SURCO
+
+
+## Ritmo sostenido de una maquina (piezas/s), en la unidad de la cadencia de mano.
+static func maq_ritmo(i: int) -> float:
+	var m: Dictionary = MAQUINAS[i]
+	return float(m["filas"]) * float(m["vel"]) * PIEZAS_POR_M
 
 ## Plantas de procesado. Toman zanahorias del granero a su ritmo (ud/s) y
 ## pagan `extra` monedas mas por cada una, encima de lo cobrado al entregar.

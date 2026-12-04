@@ -365,3 +365,17 @@ con la estética del juego. Antes el juego arrancaba directo en partida.
 - Herramienta `tools/capturas_inicio.gd` (modos fresco, continuar, nueva).
 - Verificado (xvfb/llvmpipe, 1280×720 y 854×480): sin partida arranca con 100 monedas;
   CONTINUAR recupera las 777 guardadas; NUEVA PARTIDA vuelve a 100. Sonda 170/0.
+
+## Turno 4 dic · máquinas como siguiente escalón de las herramientas
+Pedido: coherencia entre el alcance de las herramientas de mano y el de las máquinas; "tiene que ser evolución".
+- Diagnóstico (medido): el LSD-9 (3.000) barría ~10,3 m, rendía 26/s, carga 400. La Autónoma (14.000) cubría 7,2 m, ~11/s, tolva 1.200. La primera máquina rendía 1,3/s, menos que las Manos (3,5/s).
+- Decisión (Eddie, entre tres): las máquinas continúan la escalera. Cuatro cifras en la misma unidad: ancho (m), ritmo (piezas/s), carga/tolva y precio.
+- `Cfg.MAQUINAS`: 7/8/9/10 filas, vel 5,0/5,3/5,6/6,0, tolva 600/800/1000/1200, coste 6.500/12.000/22.000/40.000. Funciones `tool_ancho`, `maq_ancho`, `maq_ritmo`; constantes `PASO_SURCO` y `PIEZAS_POR_M`.
+- La primera ya supera al LSD-9 con su rama más fuerte (12,6 m contra 12,6; 31,5/s contra 30,7; 600 contra 520). 10 filas es el tope: un sector entero de una pasada. La tolva máxima (1.200) iguala el granero.
+- `Machine.gd`: cabezal en tres piezas (centro que cabe por la portera + dos alas que se pliegan al pasar y se abren dentro del campo); se quita el modelo de la arrancadora de a pie; la autónoma tiene versión XL (tolva doble, mástil alto, luz cian). La última pasada se corre hacia dentro para no colgar sobre el sector vecino. Al volante, velocidad tope 8,5 m/s.
+- Fallo encontrado por la sonda: con velocidades dobles la máquina rodeaba el punto de llegada sin alcanzarlo nunca (suelo de velocidad 0,18 en los giros). Ahora frena a cero y gira sobre sí misma.
+- Ausencia: las ganancias de las máquinas fuera de la partida se limitan a lo que hay en pie (si no, 4× más rápidas vaciarían el campo varias veces en dos horas).
+- HUD: las herramientas muestran "ancho", las máquinas "N/s · ancho · tolva".
+- Probe 179/0 (eran 170/0): +9 comprobaciones de escalera (ancho, ritmo, carga, precio, tope de 10 filas y de granero, y que cada herramienta de mano supera a la anterior).
+- Capturas: `SHOTS_MAQUINAS=1 godot ... -- --shots` (20–24). Revisadas: alas abiertas en el campo, plegadas en la cochera, pestaña Granja con las cifras nuevas.
+- Pendiente: las plantas de procesado (2–5/s) siguen muy por debajo del ritmo de entrega; no tocado, es otra escalera. Partidas guardadas con máquinas: conservan el índice, pero ahora esa máquina es la nueva.

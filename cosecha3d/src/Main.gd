@@ -1861,7 +1861,12 @@ func _metas_inicio() -> void:
 	_revisar_album()
 	var away := Metas.ausencia()
 	if away >= 120.0:
-		var coins := int(_ritmo_ausente() * away)
+		# Nunca mas de lo que hay en pie: las maquinas son rapidas y sin tope
+		# vaciarian el campo entero varias veces en dos horas.
+		var en_pie := 0
+		for s in Cfg.SECTORS:
+			en_pie += field.alive_count[s]
+		var coins := int(minf(_ritmo_ausente() * away, float(en_pie) * _valor_pieza()))
 		if coins > 0:
 			money += coins
 			hud.toast("Mientras no estabas (%d min) las maquinas ganaron +%d monedas" % [int(away / 60.0), coins], 6.0)
@@ -1879,8 +1884,7 @@ func _ritmo_ausente() -> float:
 	var piezas := 0.0
 	for i in farm.maquinas.size():
 		if farm.maquinas[i] != null:
-			var mq: Dictionary = Cfg.MAQUINAS[i]
-			piezas += float(mq["filas"]) * float(mq["vel"]) * 0.9
+			piezas += Cfg.maq_ritmo(i)
 	return piezas * 0.5 * _valor_pieza()
 
 

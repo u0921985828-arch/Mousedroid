@@ -489,6 +489,47 @@ func _progreso() -> void:
 
 # --------------------------------------------------------------------- granja ---
 
+## Las maquinas son el siguiente escalon de las herramientas de mano: misma
+## unidad, mismo orden. Compara la mejor herramienta, con su rama mas fuerte
+## puesta, contra la primera maquina, y cada maquina contra la anterior.
+func _escalera() -> void:
+	var u := Cfg.TOOLS.size() - 1
+	_ok("separacion entre surcos = la de Field",
+		is_equal_approx(Cfg.PASO_SURCO, (Cfg.SECTOR_SIZE - Field.MARGEN * 2.0) / float(Field.FILAS - 1)))
+	# La mejor herramienta de mano con la rama que mas la estira en cada cifra.
+	var t: Dictionary = Cfg.TOOLS[u]
+	var ancho_max := 2.0 * float(t["range"]) * 1.12 * sin(deg_to_rad(float(t["cone"]) + 4.0))
+	var ritmo_max := float(t["rate"]) * 1.18
+	var carga_max := float(t["load"]) * 1.30
+	var m0: Dictionary = Cfg.MAQUINAS[0]
+	_ok("maquina 1 barre mas que la mejor herramienta, rama incluida",
+		Cfg.maq_ancho(0) > ancho_max, "%.1f m contra %.1f m" % [Cfg.maq_ancho(0), ancho_max])
+	_ok("maquina 1 rinde mas que la mejor herramienta, rama incluida",
+		Cfg.maq_ritmo(0) > ritmo_max, "%.1f/s contra %.1f/s" % [Cfg.maq_ritmo(0), ritmo_max])
+	_ok("maquina 1 carga mas que la mejor herramienta, rama incluida",
+		float(m0["tolva"]) > carga_max, "%d contra %.0f" % [m0["tolva"], carga_max])
+	_ok("maquina 1 cuesta mas que la mejor herramienta", float(m0["cost"]) > float(t["cost"]))
+	var sube := true
+	for i in range(1, Cfg.MAQUINAS.size()):
+		var a: Dictionary = Cfg.MAQUINAS[i - 1]
+		var b: Dictionary = Cfg.MAQUINAS[i]
+		if not (Cfg.maq_ancho(i) > Cfg.maq_ancho(i - 1) and Cfg.maq_ritmo(i) > Cfg.maq_ritmo(i - 1)
+				and int(b["tolva"]) > int(a["tolva"]) and int(b["cost"]) > int(a["cost"])):
+			sube = false
+	_ok("cada maquina supera a la anterior en ancho, ritmo, tolva y precio", sube)
+	var topada: Dictionary = Cfg.MAQUINAS[Cfg.MAQUINAS.size() - 1]
+	_ok("el cabezal mayor cabe en un sector entero", int(topada["filas"]) <= Field.FILAS)
+	_ok("la tolva mayor cabe en el granero", int(topada["tolva"]) <= Cfg.ALMACEN)
+	# Y entre las herramientas de mano: cada escalon sube las cuatro cifras.
+	var manual := true
+	for i in range(1, Cfg.TOOLS.size()):
+		var a2: Dictionary = Cfg.TOOLS[i - 1]
+		var b2: Dictionary = Cfg.TOOLS[i]
+		if not (Cfg.tool_ancho(i) > Cfg.tool_ancho(i - 1) and float(b2["rate"]) > float(a2["rate"])
+				and int(b2["load"]) > int(a2["load"]) and int(b2["cost"]) > int(a2["cost"])):
+			manual = false
+	_ok("cada herramienta supera a la anterior en ancho, ritmo, carga y precio", manual)
+
 func _granja() -> void:
 	print("\n-- surcos, patio, maquinas y procesado")
 	var f: Field = m.field
@@ -506,6 +547,8 @@ func _granja() -> void:
 	_ok("por la portera se pasa al patio", Player.confine(Vector3(Cfg.GATE_X, 0, -80.0 + Cfg.PATIO_DZ)).z == -80.0 + Cfg.PATIO_DZ)
 	_ok("el granero esta en el patio", Cfg.in_yard(m.deposit.global_position + Vector3(0, 0, -1)))
 
+	_escalera()
+
 	var farm: Node = m.farm
 	var money0: int = m.money
 	farm.reset()
@@ -519,7 +562,7 @@ func _granja() -> void:
 	var on_del := func(n: int) -> void: entregas[0] += n
 	farm.delivered.connect(on_del)
 	farm.add_machine(0)
-	_ok("la arrancadora sale de la cochera", farm.machine_owned(0))
+	_ok("la primera maquina sale de la cochera", farm.machine_owned(0))
 	var en_pie0 := 0
 	for s in Cfg.SECTORS:
 		en_pie0 += f.alive_count[s]
@@ -532,7 +575,7 @@ func _granja() -> void:
 	var en_pie1 := 0
 	for s in Cfg.SECTORS:
 		en_pie1 += f.alive_count[s]
-	_num("arrancadora: primera descarga", "%.0f s de juego, %d zanahorias" % [secs, entregas[0]])
+	_num("maquina 1: primera descarga", "%.0f s de juego, %d zanahorias" % [secs, entregas[0]])
 	_ok("la maquina arranca del campo", en_pie1 < en_pie0, "%d arrancadas" % (en_pie0 - en_pie1))
 	_ok("la maquina descarga en el granero", entregas[0] > 0 and entregas[0] <= int(Cfg.MAQUINAS[0]["tolva"]))
 	var mq: Node3D = farm.maquinas[0]

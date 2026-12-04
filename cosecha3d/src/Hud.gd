@@ -1479,7 +1479,7 @@ func _build_tools(col: VBoxContainer) -> void:
 		var h: HBoxContainer = r[2]
 		var tile := _tile(TOOL_ICONS[i])
 		h.add_child(tile[0])
-		var datos := "%.0f/s · alcance %.1f m · carga %d" % [t["rate"], t["range"], t["load"]]
+		var datos := "%.0f/s · alcance %.1f m · ancho %.0f m · carga %d" % [t["rate"], t["range"], Cfg.tool_ancho(i), t["load"]]
 		var tb := _text_block(t["name"], datos)
 		h.add_child(tb[0])
 		var b := _action_btn()
@@ -1557,7 +1557,7 @@ func _build_farm(col: VBoxContainer) -> void:
 		var hh: HBoxContainer = rr[2]
 		var t := _tile("tractor")
 		hh.add_child(t[0])
-		var datos := "%d %s · %.1f m/s · tolva %d" % [d["filas"], "fila" if int(d["filas"]) == 1 else "filas", d["vel"], d["tolva"]]
+		var datos := "%.0f/s · ancho %.1f m (%d filas) · tolva %d" % [Cfg.maq_ritmo(i), Cfg.maq_ancho(i), d["filas"], d["tolva"]]
 		var txt := _text_block(d["name"], datos)
 		hh.add_child(txt[0])
 		var b := _action_btn()
